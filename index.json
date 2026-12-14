@@ -1,0 +1,105 @@
+{
+  "format": 1,
+  "title": {
+    "en": "DSH Hearth Plugin Index",
+    "zh": "DSH Hearth 插件索引"
+  },
+  "description": {
+    "en": "Official plugin market index for dsh-hearth (Hearth Bento home screen for DeepSeek Harness).",
+    "zh": "dsh-hearth（DeepSeek Harness 横向 Bento 主屏插件）官方插件索引。"
+  },
+  "metadata": {
+    "categories": {
+      "workspace": {
+        "title": {
+          "en": "Workspace & Dashboard",
+          "zh": "主屏与工作台"
+        }
+      }
+    },
+    "labels": {
+      "ui": {
+        "title": {
+          "en": "UI Panel",
+          "zh": "界面面板"
+        }
+      },
+      "widgets": {
+        "title": {
+          "en": "Widgets",
+          "zh": "实时组件"
+        }
+      },
+      "notifications": {
+        "title": {
+          "en": "Notifications",
+          "zh": "通知推送"
+        }
+      },
+      "agent-watch": {
+        "title": {
+          "en": "Agent Watch",
+          "zh": "Agent 值守"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-hearth",
+      "title": {
+        "en": "DSH Hearth",
+        "zh": "DSH Hearth"
+      },
+      "description": {
+        "en": "Horizontal Bento home screen in the DSH sidebar for local self-hosted web apps, 5-size Agent widgets (icon/S/M/L/XL), Space Quick Look, drag-and-drop layout editing, built-in Agent Watch (dsh-watch), optional formal Hearth sync, write-only data source proxies, and a notification center with quiet hours and Bark push. Clicking a card opens the app in your system browser. Listens on 127.0.0.1 only while DSH is open; disabling stops the local server while keeping data in $DSH_HOME/hearth.",
+        "zh": "在 DSH 左侧栏增加「Hearth」横向 Bento 主屏，集中托管本机网页与 5 档 Agent 实时组件（图标 / S / M / L / XL），支持拖拽排版、空格快览、内置 Agent 值守（dsh-watch）、连接正式版 Hearth 同步、只写数据源密钥（同源只读代理）以及带免打扰时段与 Bark 推送的通知中心。单击卡片在系统浏览器打开；仅在 DSH 运行期间监听 127.0.0.1，停用后保留 $DSH_HOME/hearth 中的数据。"
+      },
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNiIgaGVpZ2h0PSIzNiIgdmlld0JveD0iMCAwIDM2IDM2IiBmaWxsPSJub25lIj4KICA8cGF0aCBkPSJNNi41IDE1LjhMMTggNi44TDI5LjUgMTUuOFYyNy42QzI5LjUgMjguOSAyOC40IDMwIDI3LjEgMzBIOC45QzcuNiAzMCA2LjUgMjguOSA2LjUgMjcuNlYxNS44WiIgc3Ryb2tlPSIjOEM4NTdCIiBzdHJva2Utd2lkdGg9IjIuNCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0xOCAxNC41QzIwLjUgMTYuNyAyMi4yIDE5IDIyLjIgMjEuNUMyMi4yIDIzLjkgMjAuMyAyNS44IDE4IDI1LjhDMTUuNyAyNS44IDEzLjggMjMuOSAxMy44IDIxLjVDMTMuOCAyMC4xIDE0LjUgMTguOCAxNS40IDE3LjhDMTUuNiAxOC45IDE2LjMgMTkuNyAxNy4yIDIwQzE2LjggMTcuOSAxNy4zIDE2LjEgMTggMTQuNVoiIGZpbGw9IiNEOTU4MUEiLz4KPC9zdmc+Cg==",
+      "author": "jcstrong",
+      "homepage": "https://github.com/jcstrong/dsh-hearth#readme",
+      "repository": {
+        "url": "https://github.com/jcstrong/dsh-hearth"
+      },
+      "metadata": {
+        "category": "workspace",
+        "keywords": [
+          "deepseek-harness",
+          "dsh",
+          "dsh-plugin",
+          "hearth",
+          "bento",
+          "dashboard",
+          "home-screen",
+          "widgets",
+          "agent-watch",
+          "notifications",
+          "bark",
+          "主屏",
+          "仪表盘",
+          "通知"
+        ],
+        "labels": [
+          "ui",
+          "widgets",
+          "notifications",
+          "agent-watch"
+        ]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797233504,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/jcstrong/dsh-hearth",
+            "commit": "68c7c5a0e01c7f310aed2c9e7cc27ba54374ffdc"
+          },
+          "engines": {
+            "dsh": "^0.3.0-rc.1"
+          }
+        }
+      ]
+    }
+  ]
+}
