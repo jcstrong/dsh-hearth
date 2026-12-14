@@ -54,7 +54,7 @@ export const hearthApi = {
     req<{ app: HearthApp; notify_key?: string }>('POST', '/api/apps', body),
   addLinkApp: (body: { name: string; url: string; description?: string; workdir?: string; size?: CardSize }) =>
     req<{ app: HearthApp; notify_key?: string }>('POST', '/api/apps/link', body),
-  updateApp: (id: string, patch: Partial<Pick<HearthApp, 'name' | 'description' | 'workdir' | 'size' | 'notify_note' | 'preview_url' | 'external_url'>>) =>
+  updateApp: (id: string, patch: Partial<Pick<HearthApp, 'name' | 'description' | 'workdir' | 'size' | 'notify_note' | 'preview_url' | 'external_url' | 'icon_url'>>) =>
     req<HearthApp>('PUT', `/api/apps/${enc(id)}`, patch),
   deleteApp: (id: string) => req<{ deleted: boolean }>('DELETE', `/api/apps/${enc(id)}`),
   muteApp: (id: string, until: number | null) => req<HearthApp>('POST', `/api/apps/${enc(id)}/mute`, { until }),

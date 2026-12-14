@@ -737,6 +737,7 @@ function AppSettingsSection({
   const [size, setSize] = useState<CardSize>(app.size);
   const [notifyNote, setNotifyNote] = useState(app.notify_note);
   const [externalUrl, setExternalUrl] = useState(app.external_url || '');
+  const [iconUrl, setIconUrl] = useState(app.icon_url || '');
 
   const [intFormOpen, setIntFormOpen] = useState(app.integrations.length === 0);
   const [intName, setIntName] = useState('');
@@ -756,6 +757,7 @@ function AppSettingsSection({
     setSize(app.size);
     setNotifyNote(app.notify_note);
     setExternalUrl(app.external_url || '');
+    setIconUrl(app.icon_url || '');
     setFreshNotifyKey(null);
     setIntFormOpen(app.integrations.length === 0);
   }, [app.id]);
@@ -768,6 +770,7 @@ function AppSettingsSection({
         workdir,
         size,
         notify_note: notifyNote,
+        icon_url: iconUrl,
         ...(app.kind === 'link' ? { external_url: externalUrl } : {}),
       });
       await refreshBoot();
@@ -912,6 +915,12 @@ function AppSettingsSection({
             <label htmlFor="hl-app-desc">描述</label>
             <div className="st-field">
               <input id="hl-app-desc" className="st-inp" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="简述该网页的用途" />
+            </div>
+          </div>
+          <div className="st-frow">
+            <label htmlFor="hl-app-icon">图标地址</label>
+            <div className="st-field">
+              <input id="hl-app-icon" className="st-inp" value={iconUrl} onChange={(e) => setIconUrl(e.target.value)} placeholder="https://...（PNG/JPG，用于卡片与 Bark 通知；留空默认 Hearth 图标）" />
             </div>
           </div>
           <div className="st-frow">

@@ -2,11 +2,12 @@
   "name": "dsh-hearth",
   "version": "0.1.0",
   "type": "module",
-  "description": "Hearth home screen plugin for DeepSeek Harness: horizontal Bento board for local self-hosted web apps, 5-size Agent widgets, Quick Look preview, Agent Watch, formal Hearth sync, write-only data source proxies, and Bark notifications.",
+  "description": "Horizontal Bento home screen for DeepSeek Harness: local self-hosted web apps, 5-size Agent widgets, Space Quick Look, Agent Watch, drag-and-drop layout editing, formal Hearth sync, write-only data source proxies, and Bark push notifications.",
+  "author": "jcstrong",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/jcstrong/dsh-hearth.git"
+    "url": "https://github.com/jcstrong/dsh-hearth"
   },
   "homepage": "https://github.com/jcstrong/dsh-hearth#readme",
   "bugs": {
@@ -19,10 +20,18 @@
     "hearth",
     "bento",
     "dashboard",
-    "widgets"
+    "home-screen",
+    "widgets",
+    "agent-watch",
+    "notifications",
+    "bark",
+    "主屏",
+    "仪表盘",
+    "通知"
   ],
   "scripts": {
-    "build": "node build.mjs"
+    "build": "node build.mjs",
+    "market:index": "node scripts/update-market-index.mjs"
   },
   "engines": {
     "dsh": "^0.3.0-rc.1"

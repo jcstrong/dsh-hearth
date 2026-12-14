@@ -12,10 +12,12 @@ import {
   commitEditMode,
   compactEditDraft,
   CREATE_APP_PROMPT,
+  createAppPromptFor,
   enterEditMode,
   getHearthState,
   INSTALL_FORMAL_HEARTH_PROMPT,
   openAppExternal,
+  openBell,
   patchHearthState,
   pushEditDraft,
   redoEditDraft,
@@ -668,11 +670,7 @@ export function BoardView({
                 aria-label="通知中心"
                 title="通知中心"
                 aria-expanded={bellOpen}
-                onClick={() => {
-                  const next = !bellOpen;
-                  patchHearthState({ bellOpen: next, contextMenu: null });
-                  if (next) void refreshNotifications();
-                }}
+                onClick={() => (bellOpen ? patchHearthState({ bellOpen: false }) : void openBell())}
               >
                 <BellIcon />
                 {unread > 0 && <span className="n">{unread > 99 ? '99+' : unread}</span>}
@@ -769,7 +767,20 @@ export function BoardView({
                             <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>没有找到匹配的网页</div>
                             <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>关键词「{searchQuery}」未命中任何卡片。</div>
                           </div>
-                          <div>
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              className="btn pri"
+                              data-hearth-action="create-for-search"
+                              title={`让 Agent 开发一个“${searchQuery.trim()}”`}
+                              onClick={() => {
+                                const kw = searchQuery.trim();
+                                patchHearthState({ searchQuery: '' });
+                                onStartAgentSession(createAppPromptFor(kw));
+                              }}
+                            >
+                              {`让 Agent 开发一个“${searchQuery.trim().length > 18 ? `${searchQuery.trim().slice(0, 18)}…` : searchQuery.trim()}”`}
+                            </button>
                             <button type="button" className="btn" onClick={() => patchHearthState({ searchQuery: '' })}>
                               清空搜索
                             </button>

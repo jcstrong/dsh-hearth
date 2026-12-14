@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Hearth",
-    "description": "在左侧栏增加「Hearth」入口，点击直达本机自托管网页的横向 Bento 主屏。支持与原版一致的 5 档卡片尺寸（图标 / S / M / L / XL）、Agent 编写的模板卡与沙箱组件页、空格快览预览、每个网页的档案与只写数据源密钥（同源只读代理），以及带侧栏实时角标、免打扰时段和 Bark 手机推送的通知中心。单击卡片直接在系统浏览器中打开对应网页。插件仅在 DSH 运行期间监听 127.0.0.1；停用后会停止托管端口并隐藏入口，数据保留在 $DSH_HOME/hearth。",
+    "description": "在 DSH 左侧栏增加「Hearth」横向 Bento 主屏，集中托管本机网页与 5 档 Agent 实时组件（图标 / S / M / L / XL），支持拖拽排版、空格快览、内置 Agent 值守（dsh-watch）、连接正式版 Hearth 同步、只写数据源密钥（同源只读代理）以及带免打扰时段与 Bark 推送的通知中心。单击卡片在系统浏览器打开；仅在 DSH 运行期间监听 127.0.0.1，停用后保留 $DSH_HOME/hearth 中的数据。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

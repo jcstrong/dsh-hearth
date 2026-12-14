@@ -51,6 +51,7 @@ export interface HearthStoreState {
   redoStack: LayoutItem[][];
   sidePanel: SidePanelKind;
   bellOpen: boolean;
+  bellSeenAtOpen: number;
   previewAppId: string | null;
   contextMenu: ContextMenuState | null;
   settingsPage: SettingsPage | null;
@@ -81,6 +82,7 @@ const initialState: HearthStoreState = {
   redoStack: [],
   sidePanel: null,
   bellOpen: false,
+  bellSeenAtOpen: 0,
   previewAppId: null,
   contextMenu: null,
   settingsPage: null,
@@ -96,6 +98,10 @@ let toastTimer: number | null = null;
 
 export const CREATE_APP_PROMPT =
   '请使用 DSH Hearth 工具（hearth_app_publish / hearth_widget_set）帮我创建一个本机自托管网页，并配一张实时组件卡片放到 Hearth 主屏。\n我的需求（网页功能/数据来源/通知功能/组件尺寸/预览样式 等）：\n';
+
+/** The same request, opened on what the user was just searching for. */
+export const createAppPromptFor = (keyword: string): string =>
+  `请使用 DSH Hearth 工具（hearth_app_publish / hearth_widget_set）帮我创建一个本机自托管网页，并配一张实时组件卡片放到 Hearth 主屏。\n我的需求（网页功能/数据来源/通知功能/组件尺寸/预览样式 等）：\n我想找一个「${keyword}」相关的网页或小工具。\n`;
 
 export const INSTALL_FORMAL_HEARTH_PROMPT = '请阅读https://gethearth.pages.dev/，为我安装hearth正式版';
 
@@ -259,6 +265,25 @@ export async function refreshNotifications(): Promise<void> {
   try {
     const data = await hearthApi.recentNotifications(50);
     patchHearthState({ notifications: data.items, unread: data.unread });
+  } catch {}
+}
+
+// Opening the bell marks everything read immediately (matching original Hearth bell.ts),
+// while keeping bellSeenAtOpen so newly arrived rows retain their blue dot until the drawer closes.
+export async function openBell(): Promise<void> {
+  patchHearthState({ bellOpen: true, contextMenu: null });
+  try {
+    const data = await hearthApi.recentNotifications(50);
+    patchHearthState({
+      notifications: data.items,
+      unread: data.unread,
+      bellSeenAtOpen: data.seen_up_to,
+    });
+    const maxId = data.items.reduce((m, n) => Math.max(m, n.id), 0);
+    if (maxId > 0 && (data.unread > 0 || maxId > data.seen_up_to)) {
+      const res = await hearthApi.markSeen(maxId);
+      patchHearthState({ unread: res.unread });
+    }
   } catch {}
 }
 

@@ -86,7 +86,8 @@ export function apply(ctx, config = {}) {
   }
 
   hosting = createHostingServer(store, remote, watch);
-  const desiredPort = Number(config?.port || process.env.DSH_HEARTH_PORT || process.env.HEARTH_LITE_PORT || 0);
+  const rawPort = config?.port ?? process.env.DSH_HEARTH_PORT ?? process.env.HEARTH_LITE_PORT;
+  const desiredPort = rawPort !== undefined && rawPort !== '' && Number.isFinite(Number(rawPort)) ? Number(rawPort) : 17720;
   hosting.start(desiredPort).catch((err) => {
     ctx.logger?.warn?.(`dsh-hearth loopback listen failed: ${err?.message || err}`);
   });

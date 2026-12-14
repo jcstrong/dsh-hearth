@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "DSH Hearth",
-    "description": "Adds a Hearth entry in the left sidebar that opens a horizontal Bento home screen for local self-hosted web apps. Supports all 5 Hearth card sizes (icon, S, M, L, XL), Agent-authored template and sandboxed HTML widgets, Space Quick Look preview, per-app archives with write-only data source secrets and same-origin read-only proxies, and an unread notification center with multi-window quiet hours and Bark push. Clicking any card opens the hosted web app in your system browser. Runs while DSH is open on 127.0.0.1 only; turning the plugin off stops its local hosting server and hides the sidebar entry while preserving data in $DSH_HOME/hearth.",
+    "description": "Horizontal Bento home screen in the DSH sidebar for local self-hosted web apps, 5-size Agent widgets (icon/S/M/L/XL), Space Quick Look, drag-and-drop layout editing, built-in Agent Watch (dsh-watch), optional formal Hearth sync, write-only data source proxies, and a notification center with quiet hours and Bark push. Clicking a card opens the app in your system browser. Listens on 127.0.0.1 only while DSH is open; disabling stops the local server while keeping data in $DSH_HOME/hearth.",
     "detail": "docs/DETAIL.md"
   }
 }

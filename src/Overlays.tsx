@@ -48,6 +48,7 @@ export function Overlays({
   const layout = useHearthStore((s) => s.layout);
   const previewAppId = useHearthStore((s) => s.previewAppId);
   const bellOpen = useHearthStore((s) => s.bellOpen);
+  const bellSeenAtOpen = useHearthStore((s) => s.bellSeenAtOpen);
   const notifications = useHearthStore((s) => s.notifications);
   const unread = useHearthStore((s) => s.unread);
   const dnd = useHearthStore((s) => s.dnd);
@@ -331,7 +332,7 @@ export function Overlays({
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div className="bell-t">
-                        {n.unread && <span className="new" aria-label="未读" />}
+                        {(n.unread || n.id > bellSeenAtOpen) && <span className="new" aria-label="新通知" />}
                         <span style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis' }}>{n.title}</span>
                       </div>
                       {n.body && <div className="bell-b">{n.body}</div>}
