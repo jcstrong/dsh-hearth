@@ -1,0 +1,62 @@
+{
+  "name": "dsh-hearth",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Hearth home screen plugin for DeepSeek Harness: horizontal Bento board for local self-hosted web apps, 5-size Agent widgets, Quick Look preview, Agent Watch, formal Hearth sync, write-only data source proxies, and Bark notifications.",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jcstrong/dsh-hearth.git"
+  },
+  "homepage": "https://github.com/jcstrong/dsh-hearth#readme",
+  "bugs": {
+    "url": "https://github.com/jcstrong/dsh-hearth/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "hearth",
+    "bento",
+    "dashboard",
+    "widgets"
+  ],
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "lib",
+    "skills",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": false,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-workspace"
+      ]
+    }
+  }
+}
