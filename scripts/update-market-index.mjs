@@ -45,6 +45,18 @@ const tags = tagsRaw ? tagsRaw.split(/\r?\n/).filter(Boolean) : [];
 const versions = [];
 const seen = new Set();
 
+// For npm-sourced versions the index must carry the registry publish time, not the tag
+// commit time: npm rejects a release published after the listed timestamp.
+let npmTimes = null;
+if (useNpm) {
+  try {
+    const doc = JSON.parse(execFileSync('npm', ['view', pkg.name, 'time', '--json'], { cwd: root, encoding: 'utf8' }));
+    if (doc && typeof doc === 'object') npmTimes = doc;
+  } catch {
+    npmTimes = null;
+  }
+}
+
 for (const tag of tags) {
   const m = SEMVER_TAG.exec(tag);
   if (!m) continue;
@@ -54,6 +66,9 @@ for (const tag of tags) {
 
   const commit = git('rev-list', '-n', '1', tag);
   const ts = Number(git('show', '-s', '--format=%ct', `${tag}^{commit}`));
+  const npmTs = npmTimes && typeof npmTimes[version] === 'string' && Number.isFinite(Date.parse(npmTimes[version]))
+    ? Math.floor(Date.parse(npmTimes[version]) / 1000)
+    : null;
   let tagEngines = pkg.engines?.dsh;
   try {
     const tagPkg = JSON.parse(git('show', `${tag}:package.json`));
@@ -64,7 +79,7 @@ for (const tag of tags) {
 
   versions.push({
     version,
-    publishTimestamp: ts,
+    publishTimestamp: useNpm && npmTs ? npmTs : ts,
     source: useNpm
       ? { type: 'npm' }
       : {

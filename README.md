@@ -23,7 +23,21 @@ Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboa
 
 ## Installation
 
-### Option 1: Via DSH Plugin Market (Discover)
+### Option 1: From npm (recommended)
+
+The package is published on npm as [`dsh-hearth`](https://www.npmjs.com/package/dsh-hearth).
+
+In DeepSeek Harness, open **Plugins** → **Add plugin**, type `dsh-hearth`, and click **Install**.
+
+Or via CLI:
+
+```bash
+dsh plugin --profile desktop add dsh-hearth
+```
+
+Registry installs get version checks and one-click updates from the **Plugins** page. To try a release published within the last 24 hours right away, name the version explicitly (`dsh-hearth@0.1.0`), because pnpm skips releases younger than 24 hours by default.
+
+### Option 2: Via DSH Plugin Market (Discover)
 
 1. In DeepSeek Harness, open **Plugins** and enable **Custom plugin indexes** (`@deepseek-ai/dsh-experimental-plugin-market-bundle`).
 2. Switch to the **Discover** tab and click **Add index source**.
@@ -33,7 +47,9 @@ Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboa
    ```
 4. Click **Install** on **DSH Hearth**.
 
-### Option 2: Direct from GitHub
+The same index is also reachable directly as `https://raw.githubusercontent.com/jcstrong/dsh-hearth/main/index.json`. Community indexes (`dsh-plugin-catalog` for dsh-market, `dshopen.org`) pick the package up from npm automatically.
+
+### Option 3: Direct from GitHub
 
 In DeepSeek Harness, open **Plugins** → **Add plugin** and enter:
 
@@ -47,7 +63,7 @@ Or via CLI:
 dsh plugin --profile desktop add github:jcstrong/dsh-hearth
 ```
 
-### Option 3: Local Directory
+### Option 4: Local Directory
 
 ```bash
 git clone https://github.com/jcstrong/dsh-hearth.git
