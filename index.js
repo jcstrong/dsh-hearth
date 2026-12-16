@@ -85,7 +85,27 @@ export function apply(ctx, config = {}) {
     ctx.logger?.warn?.(`dsh-hearth builtin watch app seed failed: ${err?.message || err}`);
   }
 
+  // No wait survives a restart: retire last run's wait / test notifications so the badge starts clean.
+  try {
+    watch.sweepStaleNotifications();
+  } catch (err) {
+    ctx.logger?.warn?.(`dsh-hearth watch notification sweep failed: ${err?.message || err}`);
+  }
+
   hosting = createHostingServer(store, remote, watch);
+
+  // Admit requests to the loopback Agent Watch endpoints with DSH's own source and credential policy.
+  // `connection.admit` applies the Host/Origin checks and verifies the DSH session cookie; a request it
+  // does not admit gets the rejection status. When `connection` is unavailable the endpoints stay
+  // closed (503): there is no weaker fallback, so no local process or web page can read live session
+  // state or change the reminder rules without the Host vouching for it.
+  // `connection.admit` verifies credentials through the nested `connection.authentication` service, so
+  // both names must be declared: Cordis only exposes exactly the services a scope injected.
+  ctx.inject(['connection', 'connection.authentication'], (cctx) => {
+    hosting.setWatchAdmit((request) => cctx.connection.admit(request));
+    cctx.effect(() => () => hosting.setWatchAdmit(null), 'dsh-hearth: watch endpoint admission');
+  });
+
   const rawPort = config?.port ?? process.env.DSH_HEARTH_PORT ?? process.env.HEARTH_LITE_PORT;
   const desiredPort = rawPort !== undefined && rawPort !== '' && Number.isFinite(Number(rawPort)) ? Number(rawPort) : 17720;
   hosting.start(desiredPort).catch((err) => {

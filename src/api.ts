@@ -81,6 +81,7 @@ export const hearthApi = {
   testBarkAll: () => req<BarkDeliveryResult[]>('POST', '/api/notify/devices/test'),
   testBarkOne: (name: string) => req<BarkDeliveryResult[]>('POST', `/api/notify/devices/${enc(name)}/test`),
 
+  watchSnapshot: () => req<Record<string, unknown>>('GET', '/api/watch/snapshot'),
   updateWatchRules: (patch: Record<string, unknown>) => req<Record<string, unknown>>('PUT', '/api/watch/rules', patch),
   testWatchNotify: () => req<Record<string, unknown>>('POST', '/api/watch/test'),
   restoreBuiltinWatch: () => req<{ restored: boolean; app: HearthApp }>('POST', '/api/builtin/dsh-watch/restore'),

@@ -151,9 +151,24 @@ function HearthMainPanel({ onStartAgentSession, onOpenSession, useTheme }: MainP
       const data = e.data;
       if (!data || typeof data !== 'object' || data.type !== 'hearth-watch:action') return;
       const s = getHearthState();
-      if (s.previewAppId !== 'dsh-watch') return;
-      const previewFrame = rootRef.current?.querySelector<HTMLIFrameElement>('[data-hearth-preview-modal] iframe');
-      if (!previewFrame || e.source !== previewFrame.contentWindow) return;
+      const action = String(data.action || '');
+      const payload = (data.payload && typeof data.payload === 'object') ? (data.payload as Record<string, unknown>) : {};
+      // Only the dsh-watch frames may drive the Host, and the source decides what they may ask for:
+      //   - the board's resident widget card (always mounted) may only read the snapshot;
+      //   - the Space Quick Look preview may also change rules, send a test, and open sessions.
+      // Any other iframe — another app's widget, a page outside the panel — is ignored entirely.
+      const frameOf = (selector: string): HTMLIFrameElement | null => {
+        const frame = rootRef.current?.querySelector<HTMLIFrameElement>(selector);
+        return frame && e.source === frame.contentWindow ? frame : null;
+      };
+      const previewFrame = s.previewAppId === 'dsh-watch'
+        ? frameOf('[data-hearth-preview-modal] iframe')
+        : null;
+      const cardFrame = previewFrame ? null : frameOf('[data-hearth-tile="dsh-watch"] iframe');
+      const frame = previewFrame || cardFrame;
+      if (!frame) return;
+      const fromCard = !previewFrame;
+      if (fromCard && action !== 'snapshot') return;
 
       const reqId = typeof data.reqId === 'string' ? data.reqId : '';
       const reply = (ok: boolean, payload?: unknown) => {
@@ -163,9 +178,22 @@ function HearthMainPanel({ onStartAgentSession, onOpenSession, useTheme }: MainP
         } catch {}
       };
 
-      const action = String(data.action || '');
-      const payload = (data.payload && typeof data.payload === 'object') ? (data.payload as Record<string, unknown>) : {};
-      if (action === 'open-session') {
+      // And the frame must really be a dsh-watch page, not some other app's widget placed in that slot.
+      const frameSrc = (() => {
+        try {
+          return new URL(frame.src, window.location.href).pathname;
+        } catch {
+          return '';
+        }
+      })();
+      if (!/^\/w\/dsh-watch\/(preview|main)$/.test(frameSrc)) return;
+      if (action === 'snapshot') {
+        try {
+          reply(true, await hearthApi.watchSnapshot());
+        } catch (err) {
+          reply(false, { message: err instanceof Error ? err.message : String(err) });
+        }
+      } else if (action === 'open-session') {
         const sid = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
         if (sid && onOpenSession) {
           patchHearthState({ previewAppId: null });

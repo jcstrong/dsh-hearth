@@ -1,6 +1,6 @@
 {
   "name": "dsh-hearth",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Horizontal Bento home screen for DeepSeek Harness: local self-hosted web apps, 5-size Agent widgets, Space Quick Look, Agent Watch, drag-and-drop layout editing, formal Hearth sync, write-only data source proxies, and Bark push notifications.",
   "author": "jcstrong",
@@ -31,7 +31,8 @@
   ],
   "scripts": {
     "build": "node build.mjs",
-    "market:index": "node scripts/update-market-index.mjs"
+    "market:index": "node scripts/update-market-index.mjs",
+    "test": "node --test test/"
   },
   "engines": {
     "dsh": "^0.3.0-rc.1"
@@ -49,7 +50,9 @@
     "lib",
     "skills",
     "locale/*.json",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/DETAIL.zh.md",
+    "docs/preview.svg",
     "icon.svg",
     "README.md",
     "LICENSE"
