@@ -2,7 +2,7 @@
 
 Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboard for local self-hosted web apps, 5-size Agent widgets, Space Quick Look previews, drag-and-drop layout editing, built-in Agent Watch (`dsh-watch`), optional formal Hearth sync, write-only data source proxies, and Bark push notifications.
 
-![DSH Hearth preview](docs/preview.svg)
+![DSH Hearth home screen inside DeepSeek Harness](docs/screenshots/v0-preview-dark.png)
 
 ## Features
 
@@ -19,7 +19,7 @@ Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboa
   - `hearth_connect_remote`
 - **Write-Only Data Source Secrets & Read-Only Proxy**: Secrets are never returned by any API or Agent tool; widgets read upstream APIs through a same-origin `GET`/`HEAD`-only proxy locked to the configured upstream origin.
 - **Notification Center & Bark Push**: Per-app mute, multi-window quiet hours (DND), deduplication keys, live sidebar badge via SSE, and Bark mobile push (`https://api.day.app` or self-hosted, with custom notification icon support).
-- **Formal Hearth Sync**: Optionally connect to an existing formal Hearth server to sync apps, layouts, notifications, and SSE updates in real time.
+- **Formal Hearth Sync Mode**: Connect to an existing formal Hearth server to merge apps both ways — apps made here are pushed there on the first connect, then both sides share one app registry in real time, with cards and previews drawn exactly as the formal Hearth draws them (framed page regions, hosted pages, templates, icons). The board layout and every setting stay the plugin's own; notifications go to the formal center under its keys.
 
 ## Installation
 
