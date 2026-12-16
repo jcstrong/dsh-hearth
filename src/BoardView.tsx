@@ -1,5 +1,21 @@
 import React, { Component, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { boardMetrics, gridExtent, placementRect, TOPBAR_BLOCK } from '../../../hearth/web/src/grid/metrics';
+import {
+  BAND_ROWS,
+  DESKTOP_COLS,
+  boardMetrics,
+  gridExtent,
+  maxPinnedRow,
+  placementRect,
+  TOPBAR_BLOCK,
+} from '../../../hearth/web/src/grid/metrics';
+import {
+  EMPTY_GEOMETRY,
+  TOP_BLEED,
+  boardSize,
+  canvasSize,
+  getBoardGeometry,
+  setBoardGeometry,
+} from '../../../hearth/web/src/home/geometry';
 import { placeFree, remove } from '../../../hearth/web/src/grid/order';
 import { pack } from '../../../hearth/web/src/grid/pack';
 import { BellIcon, GearIcon, SearchIcon, SparkleTilesIcon } from '../../../hearth/web/src/home/icons';
@@ -27,6 +43,11 @@ import {
   useHearthStore,
 } from './store';
 import type { HearthApp, HearthWidget, LayoutItem, ThemeMode, WidgetSize } from './types';
+
+/** The empty-state card is one m block (4 x 2 cells), as in Hearth. */
+const EMPTY_EXTENT = { cols: 4, rows: 2 };
+/** After the last wheel event, snapping comes back this long later (Hearth's Board.tsx WHEEL_IDLE_MS). */
+const WHEEL_IDLE_MS = 220;
 
 const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 const MOD = IS_MAC ? '⌘' : 'Ctrl+';
@@ -133,6 +154,18 @@ export function previewWidgetFor(app: HearthApp): { decl: HearthWidget; size: Wi
     if (found) return { decl: found, size: sz };
   }
   return null;
+}
+
+/**
+ * The grid edit operations run on, the twin of Hearth's edit/session.ts boardGrid(): the layout's
+ * columns with the row count the board is actually drawn with. The theme's band_rows is only a
+ * preference (0 = adaptive, and a remote Hearth leaves it out for its default), so it is never
+ * handed to pack / resizeSafe as it comes: there 0 rows means the vertical flow.
+ */
+export function boardGrid(): Grid {
+  const base = getHearthState().layout?.grid ?? { cols: DESKTOP_COLS, band_rows: BAND_ROWS };
+  const rows = getBoardGeometry().bandRows;
+  return rows > 0 ? { ...base, band_rows: rows } : base;
 }
 
 export function WidgetFrame({
@@ -261,6 +294,7 @@ export function BoardView({
   const homeRef = useRef<HTMLElement>(null);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<HTMLDivElement>(null);
+  const wheelIdleRef = useRef(0);
 
   const boot = useHearthStore((s) => s.boot);
   const error = useHearthStore((s) => s.error);
@@ -312,8 +346,14 @@ export function BoardView({
   }, [boot]);
 
   const gap = theme?.params.gap ?? 12;
-  const bandRows = theme?.params.band_rows ?? 4;
+  // Hearth's row strategy (HomeScreen.tsx): band_rows is a preference, 0 = adaptive. Adaptive takes
+  // the largest of 6 / 4 rows whose cells keep their target size in the height left under the top
+  // bar (8 when saved cards sit in rows 7–8), 4–8 is fixed. A remote Hearth leaves the field out
+  // for its default, so an absent value is adaptive too, never "4 rows".
+  const bandRows = theme?.params.band_rows ?? 0;
   const themeVersion = theme?.version ?? 1;
+  // Adaptive must not choose fewer rows than a saved card is pinned to.
+  const pinnedMaxRow = useMemo(() => maxPinnedRow(layout?.items, false), [layout?.items]);
 
   const metrics = useMemo(() => {
     return boardMetrics({
@@ -322,10 +362,10 @@ export function BoardView({
       vp: box,
       gap,
       bandRows,
-      minBandRows: 0,
+      minBandRows: pinnedMaxRow,
       frame: { top: TOPBAR_BLOCK, bottom: 0 },
     });
-  }, [box, gap, bandRows]);
+  }, [box, gap, bandRows, pinnedMaxRow]);
 
   const grid: Grid = useMemo(
     () => ({ cols: metrics.cols, band_rows: metrics.bandRows }),
@@ -352,19 +392,37 @@ export function BoardView({
   }, [rawItems, q, appById]);
 
   const placements = useMemo(() => pack(items, grid, false), [items, grid]);
-  const rawExtent = useMemo(() => (items.length ? gridExtent(placements) : { cols: 4, rows: 2 }), [items.length, placements]);
-  const extent = editing
-    ? { cols: Math.max(rawExtent.cols + 4, metrics.cols), rows: Math.max(rawExtent.rows, metrics.bandRows) }
-    : rawExtent;
-
-  const boardW = Math.max(
-    Math.max(0, box.width - metrics.padLeft - metrics.padRight),
-    extent.cols * metrics.cell + Math.max(0, extent.cols - 1) * metrics.gap,
-  );
-  const boardH = extent.rows * metrics.cell + Math.max(0, extent.rows - 1) * metrics.gap;
+  // Hearth's Board.tsx and home/geometry.ts: the board is always bandRows rows tall and at least one
+  // band wide (the width grows with the content; while editing four columns are appended to drop
+  // things into), and the canvas is the board plus the page margins around it.
+  const rawExtent = items.length ? gridExtent(placements) : EMPTY_EXTENT;
+  const extent = editing ? { cols: Math.max(rawExtent.cols + 4, metrics.cols), rows: rawExtent.rows } : rawExtent;
+  const size = boardSize(metrics, extent);
+  const canvas = canvasSize(metrics, size);
   const anchors = useMemo(
-    () => snapAnchors(Math.max(extent.cols, metrics.cols), metrics.cell, metrics.gap, metrics.padLeft),
-    [extent.cols, metrics.cols, metrics.cell, metrics.gap, metrics.padLeft],
+    () => snapAnchors(size.cols, metrics.cell, metrics.gap, metrics.padLeft),
+    [size.cols, metrics.cell, metrics.gap, metrics.padLeft],
+  );
+  const emptyRect = useMemo(() => placementRect({ key: 'empty', x: 0, y: 0, w: EMPTY_EXTENT.cols, h: EMPTY_EXTENT.rows }, metrics), [metrics]);
+
+  // Publish the geometry for the edit operations, which run on the rows the board is drawn with.
+  useLayoutEffect(() => {
+    setBoardGeometry({
+      cell: metrics.cell,
+      gap: metrics.gap,
+      cols: metrics.cols,
+      bandRows: metrics.bandRows,
+      originLeft: metrics.padLeft,
+      originTop: TOP_BLEED,
+      scroller: scrollerRef.current,
+    });
+  }, [metrics.cell, metrics.gap, metrics.cols, metrics.bandRows, metrics.padLeft]);
+  useEffect(
+    () => () => {
+      setBoardGeometry(EMPTY_GEOMETRY);
+      window.clearTimeout(wheelIdleRef.current);
+    },
+    [],
   );
 
   const syncScroll = () => {
@@ -378,7 +436,7 @@ export function BoardView({
 
   useEffect(() => {
     syncScroll();
-  }, [boardW, box.width, sidePanel]);
+  }, [size.width, box.width, sidePanel]);
 
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
     const sc = scrollerRef.current;
@@ -388,6 +446,12 @@ export function BoardView({
       sc.clientWidth,
     );
     if (dx !== null && dx !== 0) {
+      // Snapping is off while the wheel is turning (`data-wheeling`, home.css), as in Hearth: with an
+      // anchor on every column, proximity snapping would pull each small trackpad step back onto a
+      // column. It comes back shortly after the wheel stops.
+      sc.setAttribute('data-wheeling', '');
+      window.clearTimeout(wheelIdleRef.current);
+      wheelIdleRef.current = window.setTimeout(() => scrollerRef.current?.removeAttribute('data-wheeling'), WHEEL_IDLE_MS);
       sc.scrollLeft += dx;
       syncScroll();
     }
@@ -710,7 +774,7 @@ export function BoardView({
           </button>
         </div>
       ) : (
-        <div className="scroll-wrap" style={metrics.boardLead ? { marginTop: metrics.boardLead - 8 } : undefined}>
+        <div className="scroll-wrap" style={metrics.boardLead ? { marginTop: metrics.boardLead - TOP_BLEED } : undefined}>
           <div
             ref={scrollerRef}
             className="scroller"
@@ -723,8 +787,8 @@ export function BoardView({
             <div
               className="canvas"
               style={{
-                width: boardW + metrics.padLeft + metrics.padRight,
-                height: boardH + metrics.padBottom + 16,
+                width: canvas.width,
+                height: canvas.height,
               }}
             >
               {anchors.map((x, idx) => (
@@ -735,39 +799,30 @@ export function BoardView({
                 className="board"
                 data-hearth-board="true"
                 style={{
-                  width: boardW,
-                  height: boardH,
+                  width: size.width,
+                  height: size.height,
                   marginLeft: metrics.padLeft,
-                  marginTop: 8,
+                  marginTop: TOP_BLEED,
                   '--cell': `${metrics.cell}px`,
                   '--g': `${metrics.gap}px`,
                 } as React.CSSProperties}
               >
                 {items.length === 0 && boot === 'ready' && !editing ? (
+                  // The empty-state card, on Hearth's own grammar (.slot.empty > .t.w, home/EmptyState.tsx).
                   <div
-                    className="slot"
+                    className="slot empty"
                     style={{
-                      position: 'absolute',
-                      width: 4 * metrics.cell + 3 * metrics.gap,
-                      height: 2 * metrics.cell + metrics.gap,
+                      transform: `translate(${emptyRect.left}px, ${emptyRect.top}px)`,
+                      width: emptyRect.width,
+                      height: emptyRect.height,
                     }}
                   >
-                    <div
-                      className="t"
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        padding: 20,
-                      }}
-                    >
+                    <div className="t w">
                       {q ? (
                         <>
-                          <div>
-                            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>没有找到匹配的网页</div>
-                            <div style={{ fontSize: 12.5, color: 'var(--t2)' }}>关键词「{searchQuery}」未命中任何卡片。</div>
-                          </div>
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <h2>没有找到匹配的网页</h2>
+                          <p>关键词「{searchQuery}」未命中任何卡片。</p>
+                          <div className="acts">
                             <button
                               type="button"
                               className="btn pri"
@@ -788,13 +843,9 @@ export function BoardView({
                         </>
                       ) : (
                         <>
-                          <div>
-                            <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 6 }}>欢迎来到 DSH Hearth</div>
-                            <div style={{ fontSize: 12.5, color: 'var(--t2)', lineHeight: 1.55 }}>
-                              把 DSH Agent 写的本机小工具、手动登记的网页与 Bark 通知收进同一块可自由拖拽的横向主屏。
-                            </div>
-                          </div>
-                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          <h2>欢迎来到 DSH Hearth</h2>
+                          <p>把 DSH Agent 写的本机小工具、手动登记的网页与 Bark 通知收进同一块可自由拖拽的横向主屏。</p>
+                          <div className="acts">
                             <button type="button" className="btn pri" onClick={launchCreatePrompt}>
                               让 Agent 创建网页
                             </button>

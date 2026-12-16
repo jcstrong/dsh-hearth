@@ -147,6 +147,7 @@ export function AppearanceForm() {
           options={BAND_ROWS_OPTIONS.map((o) => ({ value: String(o.value), label: o.label }))}
           onPick={(v) => void send({ band_rows: Number(v) })}
         />
+        <p className="st-note">自适应按面板高度取 6 行或 4 行；已保存的卡片落在第 7–8 行时取 8 行。</p>
       </div>
 
       {error && (

@@ -153,6 +153,8 @@ export interface BootPayload {
   bark_devices: BarkDevice[];
   local_base_url: string;
   remote?: RemoteConnectionInfo;
+  /** Set once after the upgrade that moved the default row count from a fixed 4 to Hearth's adaptive. */
+  theme_notice?: 'band_rows';
 }
 
 export type SettingsPage =

@@ -33,6 +33,8 @@ export interface HearthStoreState {
   apps: HearthApp[];
   layout: HearthLayout | null;
   theme: HearthTheme | null;
+  /** A one-time notice the Host asks the board to show ('band_rows' after the row-default upgrade). */
+  themeNotice: 'band_rows' | null;
   unread: number;
   dnd: DndState;
   barkDevices: BarkDevice[];
@@ -66,6 +68,7 @@ const initialState: HearthStoreState = {
   apps: [],
   layout: null,
   theme: null,
+  themeNotice: null,
   unread: 0,
   dnd: { enabled: false, windows: [{ start: '00:30', end: '07:30' }] },
   barkDevices: [],
@@ -247,6 +250,7 @@ export async function refreshBoot(): Promise<void> {
       apps: data.apps || [],
       layout: data.layout,
       theme: data.theme,
+      themeNotice: data.theme_notice ?? null,
       unread: Number(data.unread || 0),
       dnd: data.dnd || state.dnd,
       barkDevices: data.bark_devices || [],

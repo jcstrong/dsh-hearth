@@ -1,8 +1,7 @@
 import React, { useEffect } from 'react';
 import { resizeSafe } from '../../../hearth/web/src/grid/order';
-import type { Grid } from '../../../hearth/web/src/lib/types';
 import { hearthApi } from './api';
-import { previewWidgetFor, WidgetFrame } from './BoardView';
+import { boardGrid, previewWidgetFor, WidgetFrame } from './BoardView';
 import {
   enterEditMode,
   getHearthState,
@@ -14,7 +13,7 @@ import {
   showToast,
   useHearthStore,
 } from './store';
-import type { CardSize, ThemeMode } from './types';
+import type { CardSize, LayoutItem, ThemeMode } from './types';
 
 const SIZE_LABELS: Array<{ size: CardSize; label: string }> = [
   { size: 'icon', label: '图标' },
@@ -23,6 +22,9 @@ const SIZE_LABELS: Array<{ size: CardSize; label: string }> = [
   { size: 'l', label: 'L' },
   { size: 'xl', label: 'XL' },
 ];
+
+/** The row-default upgrade notice is said once per page load, the first time the board is on screen. */
+let rowsNoticeShown = false;
 
 function formatRelativeTime(ts: number): string {
   const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
@@ -54,6 +56,15 @@ export function Overlays({
   const dnd = useHearthStore((s) => s.dnd);
   const barkDevices = useHearthStore((s) => s.barkDevices);
   const toast = useHearthStore((s) => s.toast);
+  const themeNotice = useHearthStore((s) => s.themeNotice);
+
+  // The upgrade that moved the default row count from a fixed 4 to Hearth's adaptive (6 rows on a
+  // normal screen) says so, so the smaller cards and the two new rows are not taken for a lost setting.
+  useEffect(() => {
+    if (themeNotice !== 'band_rows' || rowsNoticeShown) return;
+    rowsNoticeShown = true;
+    showToast('横向行数已随升级改为「自适应」：常规高度显示 6 行。要固定行数请到 设置 › 通用与外观 › 横向行数', 7000);
+  }, [themeNotice]);
 
   // Close context menu on outside click
   useEffect(() => {
@@ -93,13 +104,11 @@ export function Overlays({
   const setCardSize = async (appId: string, size: CardSize) => {
     patchHearthState({ contextMenu: null });
     if (editing) {
-      const s = getHearthState();
-      const draft = s.editDraft ?? [];
       const key = contextMenu?.itemKey;
-      const grid: Grid = { cols: 12, band_rows: s.theme?.params.band_rows ?? 4 };
       if (!key) return;
-      const next = resizeSafe(draft, key, size, grid, false);
-      pushEditDraft(next as typeof draft);
+      // On the grid the board is drawn with (rows resolved from the band_rows preference), as in Hearth.
+      const next = resizeSafe(getHearthState().editDraft ?? [], key, size, boardGrid(), false);
+      pushEditDraft(next as LayoutItem[]);
       return;
     }
     try {
