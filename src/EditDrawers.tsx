@@ -239,7 +239,7 @@ function AddAppDrawerBody({ onStartAgentSession }: { onStartAgentSession: (promp
         <section className="add-sec" style={{ borderTop: '1px solid var(--line-2)', paddingTop: 12 }}>
           <div className="add-h">开箱内置应用</div>
           <p className="lib-hint" style={{ margin: '0 2px 8px' }}>
-            Agent 值守：盯紧在跑的 DSH 会话与定时任务，等你审批、提问或跑完时第一时间通知。
+            Agent 值守：盯紧在跑的 DSH 会话，只在等你审批或回复时提醒，处理完自动清除红点。
           </p>
           <button
             type="button"
