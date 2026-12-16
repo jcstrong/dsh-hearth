@@ -89,11 +89,11 @@
       "versions": [
         {
           "version": "0.1.1",
-          "publishTimestamp": 1797383060,
+          "publishTimestamp": 1797439208,
           "source": {
             "type": "git",
             "url": "https://github.com/jcstrong/dsh-hearth",
-            "commit": "fc0776a34b345c908954639390f6b2b4a0fa4f4c"
+            "commit": "c05583b0996a40adac9afb2928dc3eb4e78bd0d5"
           },
           "engines": {
             "dsh": "^0.3.0-rc.1"
