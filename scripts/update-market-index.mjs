@@ -45,8 +45,9 @@ const tags = tagsRaw ? tagsRaw.split(/\r?\n/).filter(Boolean) : [];
 const versions = [];
 const seen = new Set();
 
-// For npm-sourced versions the index must carry the registry publish time, not the tag
-// commit time: npm rejects a release published after the listed timestamp.
+// In --npm mode a version is listed from the registry only once the registry really has it; until
+// then it falls back to its pinned Git commit, so the index never offers a version that cannot install.
+// A registry-sourced version must carry the registry publish time, not the tag commit time.
 let npmTimes = null;
 if (useNpm) {
   try {
@@ -66,7 +67,8 @@ for (const tag of tags) {
 
   const commit = git('rev-list', '-n', '1', tag);
   const ts = Number(git('show', '-s', '--format=%ct', `${tag}^{commit}`));
-  const npmTs = npmTimes && typeof npmTimes[version] === 'string' && Number.isFinite(Date.parse(npmTimes[version]))
+  const published = Boolean(useNpm && npmTimes && typeof npmTimes[version] === 'string');
+  const npmTs = published && Number.isFinite(Date.parse(npmTimes[version]))
     ? Math.floor(Date.parse(npmTimes[version]) / 1000)
     : null;
   let tagEngines = pkg.engines?.dsh;
@@ -79,8 +81,8 @@ for (const tag of tags) {
 
   versions.push({
     version,
-    publishTimestamp: useNpm && npmTs ? npmTs : ts,
-    source: useNpm
+    publishTimestamp: published && npmTs ? npmTs : ts,
+    source: published
       ? { type: 'npm' }
       : {
           type: 'git',
