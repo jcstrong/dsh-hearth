@@ -220,7 +220,7 @@ export async function commitEditMode(): Promise<void> {
     patchHearthState({ savingLayout: false });
     const msg = e instanceof Error ? e.message : String(e);
     if (msg.includes('conflict') || msg.includes('409')) {
-      showToast('正式版布局已被其他设备修改，正在同步最新布局…', 4500);
+      showToast('布局保存冲突，正在重新加载…', 4500);
       void refreshBoot();
     } else {
       showToast(`保存布局失败：${msg}`);

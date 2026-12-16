@@ -31,6 +31,9 @@ const cssFiles = [
   'src/panels/panels.css',
   'src/settings/settings.css',
   'src/widget/widget-frame.css',
+  'src/widget/embed-card.css',
+  'src/widget/crop-frame.css',
+  'src/icon/icon.css',
   'src/notify/notify.css',
 ];
 
@@ -192,6 +195,20 @@ const bundle = await rolldown({
   input: path.join(here, 'src/client.tsx'),
   external: ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'],
   platform: 'browser',
+  // The formal front end's components import their stylesheets next to them; those sheets are
+  // the ones scoped into cssFiles above, so the imports themselves carry nothing here.
+  plugins: [{
+    name: 'dsh-hearth-css-imports',
+    resolveId(source) {
+      // (A virtual id that still ends in .css would be handed to the native CSS loader.)
+      if (source.endsWith('.css')) return { id: `\0dsh-hearth-css:${source}.js`, meta: {} };
+      return null;
+    },
+    load(id) {
+      if (id.startsWith('\0dsh-hearth-css:')) return '';
+      return null;
+    },
+  }],
   transform: {
     jsx: 'react-jsx',
     define: {

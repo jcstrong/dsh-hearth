@@ -13,6 +13,7 @@ import type {
   NotificationItem,
   RemoteConnectionInfo,
 } from './types';
+import type { EmbedCheck } from '../../../hearth/web/src/lib/types';
 
 export const API_PREFIX = '/_hearth';
 const enc = encodeURIComponent;
@@ -47,11 +48,21 @@ export const hearthApi = {
 
   getConnection: () => req<RemoteConnectionInfo>('GET', '/api/connection'),
   testConnection: (url: string) => req<{ url: string; version: string; host_name: string }>('POST', '/api/connection/test', { url }),
-  connectRemote: (url: string) => req<RemoteConnectionInfo>('PUT', '/api/connection', { url }),
+  /** Connects, then pushes this plugin's apps to the formal Hearth (see `sync`). */
+  connectRemote: (url: string) => req<RemoteConnectionInfo & {
+    sync?: { pushed: string[]; kept: string[]; failed: { id: string; reason: string }[]; keys: { id: string; name: string; notify_key: string }[] };
+  }>('PUT', '/api/connection', { url }),
   disconnectRemote: () => req<RemoteConnectionInfo>('DELETE', '/api/connection'),
+  clearSyncReport: () => req<{ cleared: boolean }>('DELETE', '/api/connection/sync-report'),
+  importFormalLayout: () => req<HearthLayout>('POST', '/api/connection/import-layout'),
+  /** The formal Hearth's look at an embedded page; 404 unless connected. */
+  embedCheck: (appId: string, name: string) =>
+    req<EmbedCheck>('GET', `/api/apps/${enc(appId)}/widgets/${enc(name)}/embed-check`),
 
   createApp: (body: { id?: string; name: string; description?: string; workdir?: string; size?: CardSize; html?: string }) =>
     req<{ app: HearthApp; notify_key?: string }>('POST', '/api/apps', body),
+  /** One app with its full archive (integrations, key hint, whether a formal key is held). */
+  getApp: (id: string) => req<HearthApp>('GET', `/api/apps/${enc(id)}`),
   addLinkApp: (body: { name: string; url: string; description?: string; workdir?: string; size?: CardSize }) =>
     req<{ app: HearthApp; notify_key?: string }>('POST', '/api/apps/link', body),
   updateApp: (id: string, patch: Partial<Pick<HearthApp, 'name' | 'description' | 'workdir' | 'size' | 'notify_note' | 'preview_url' | 'external_url' | 'icon_url'>>) =>

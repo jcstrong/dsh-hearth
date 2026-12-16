@@ -722,7 +722,7 @@ function NotifyBarkSection({
 }
 
 function AppSettingsSection({
-  app,
+  app: appProp,
   localBaseUrl,
   onStartAgentSession,
   onDeleted,
@@ -732,6 +732,18 @@ function AppSettingsSection({
   onStartAgentSession: (prompt: string) => void;
   onDeleted: () => void;
 }) {
+  const remote = useHearthStore((s) => s.remote);
+  // While connected, an app of the shared registry comes to the page with its full archive.
+  const [full, setFull] = useState<HearthApp | null>(null);
+  useEffect(() => {
+    setFull(null);
+    if (remote.mode !== 'remote' || appProp.origin !== 'formal') return;
+    let alive = true;
+    hearthApi.getApp(appProp.id).then((a) => { if (alive) setFull(a); }).catch(() => {});
+    return () => { alive = false; };
+  }, [appProp.id, remote.mode, appProp.updated_at]);
+  const app = full || appProp;
+  const shared = remote.mode === 'remote' && app.origin === 'formal' && !app.local_only;
   const [name, setName] = useState(app.name);
   const [description, setDescription] = useState(app.description);
   const [workdir, setWorkdir] = useState(app.workdir);
@@ -818,12 +830,14 @@ function AppSettingsSection({
   };
 
   const rotateKey = async () => {
-    if (!window.confirm('重新生成后旧的通知密钥将立即失效，确定继续？')) return;
+    if (!window.confirm(shared
+      ? '将在正式版上重新生成这个应用的通知密钥（旧密钥立即作废），插件会保存新密钥供 hearth_notify 使用。确定继续？'
+      : '重新生成后旧的通知密钥将立即失效，确定继续？')) return;
     try {
       const res = await hearthApi.rotateNotifyKey(app.id);
       setFreshNotifyKey(res.notify_key);
       await refreshBoot();
-      showToast('已生成新通知密钥，请及时复制');
+      showToast(shared ? '已生成新的正式版通知密钥，插件已保存，请及时复制' : '已生成新通知密钥，请及时复制');
     } catch (err) {
       showToast(`轮换失败：${err instanceof Error ? err.message : String(err)}`);
     }
@@ -1085,9 +1099,11 @@ function AppSettingsSection({
         <div className="st-card">
           <Lead
             icon={<BellIcon />}
-            title="通知密钥"
-            pill={<span className="st-pill">{app.notify_key_hint || '已生成'}</span>}
-            desc={`POST ${localBaseUrl}/api/notify（Authorization: Bearer <notify_key>）`}
+            title={shared ? '正式版通知密钥' : '通知密钥'}
+            pill={<span className="st-pill">{shared ? (app.formal_key_held ? '插件已持有' : '插件未持有') : (app.notify_key_hint || '已生成')}</span>}
+            desc={shared
+              ? `POST ${remote.url}/api/notify（Authorization: Bearer <notify_key>）${app.formal_key_held ? ' · hearth_notify 可直接发送' : ' · 点「重新生成」后 hearth_notify 才能发送'}`
+              : `POST ${localBaseUrl}/api/notify（Authorization: Bearer <notify_key>）`}
             right={
               <LeadRight>
                 <div className="st-row">
@@ -1125,7 +1141,7 @@ function AppSettingsSection({
           <div className="st-danger-zone">
             <div className="st-tx">
               <div className="st-tt"><span className="st-nm">删除此网页</span></div>
-              <div className="st-ds">同时清除该网页的静态托管文件、数据源密钥和历史通知，无法撤销。</div>
+              <div className="st-ds">{shared ? '在正式版上删除这个应用，两边同时消失；它的数据源密钥和历史通知一并清除，无法撤销。' : '同时清除该网页的静态托管文件、数据源密钥和历史通知，无法撤销。'}</div>
             </div>
             <button type="button" className="btn danger" onClick={() => void removeApp()}>
               删除网页
@@ -1147,6 +1163,9 @@ function ConnectionSection({
   const [urlInput, setUrlInput] = useState(remote.url || '');
   const [busy, setBusy] = useState(false);
   const [probeMsg, setProbeMsg] = useState<string | null>(null);
+  // What the first sync did, and the formal notify keys it brought back (shown this once).
+  const [sync, setSync] = useState<NonNullable<Awaited<ReturnType<typeof hearthApi.connectRemote>>['sync']> | null>(null);
+  const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
     setUrlInput(remote.url || '');
@@ -1183,8 +1202,14 @@ function ConnectionSection({
     setProbeMsg(null);
     try {
       const info = await hearthApi.connectRemote(urlInput.trim());
+      setSync(info.sync || null);
       await refreshBoot();
-      showToast(`已连接到正式版 Hearth（${info.host_name || info.url}）`);
+      const pushed = info.sync?.pushed?.length || 0;
+      const failed = info.sync?.failed?.length || 0;
+      showToast(
+        `已连接到正式版 Hearth（${info.host_name || info.url}）${pushed ? `，已上传 ${pushed} 个本机应用` : ''}${failed ? `，${failed} 项未完成` : ''}`,
+        5000,
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       setProbeMsg(`连接失败：${msg}`);
@@ -1198,13 +1223,44 @@ function ConnectionSection({
     setBusy(true);
     try {
       await hearthApi.disconnectRemote();
+      setSync(null);
       await refreshBoot();
       setProbeMsg(null);
-      showToast('已断开正式版连接，切回本机轻量模式');
+      showToast('已断开正式版连接，切回本机模式');
     } catch (err) {
       showToast(`断开失败：${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const importLayout = async () => {
+    setBusy(true);
+    try {
+      await hearthApi.importFormalLayout();
+      await refreshBoot();
+      showToast('已复制正式版当前的布局；之后两边的布局各自独立');
+    } catch (err) {
+      showToast(`复制布局失败：${err instanceof Error ? err.message : String(err)}`, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyKey = (key: string) =>
+    navigator.clipboard.writeText(key).then(
+      () => showToast('已复制'),
+      () => showToast('复制失败，请手动选中复制'),
+    );
+
+  // A sync that ran in the background (on reconnect or at startup) is kept by the Host until dismissed.
+  const report = sync || (dismissed ? null : remote.sync_report || null);
+  const dismissReport = async () => {
+    setDismissed(true);
+    setSync(null);
+    if (remote.sync_report) {
+      await hearthApi.clearSyncReport().catch(() => {});
+      await refreshBoot();
     }
   };
 
@@ -1215,11 +1271,11 @@ function ConnectionSection({
         <div className="st-card">
           <Lead
             icon={<GlobeIcon />}
-            title={isConnected ? `已连接正式版 · ${remote.host_name || remote.url}` : '当前为本机轻量模式'}
+            title={isConnected ? `已连接正式版 · ${remote.host_name || remote.url}${remote.stale ? '（离线，显示上次同步的应用）' : ''}` : '当前为本机模式'}
             desc={
               isConnected
-                ? `实时直连 ${remote.url}${remote.version ? `（v${remote.version}）` : ''}，插件与正式版同时使用、修改实时互相同步。`
-                : '数据保存在本机 $DSH_HOME/hearth，随 DSH 启停。连接已有正式版后，所有数据、排版、通知与 Bark 将直接与正式版实时同步。'
+                ? `应用与 ${remote.url}${remote.version ? `（v${remote.version}）` : ''} 共用一份：首次连接时本机应用已上传，之后两边的增删改实时一致，组件与预览按正式版的方式显示。主屏布局、主题、免打扰与 Bark 仍是插件自己的；通知走正式版的通知密钥。`
+                : '数据保存在本机 $DSH_HOME/hearth，随 DSH 启停。连接已有正式版后，应用两边合并（本机已有的应用会先上传），布局和设置互不影响。'
             }
             right={
               isConnected ? (
@@ -1240,7 +1296,7 @@ function ConnectionSection({
                 <LeadRight>
                   <button
                     type="button"
-                    className="btn sm pri"
+                    className="btn sm"
                     onClick={() => {
                       patchHearthState({ settingsPage: null });
                       onStartAgentSession(INSTALL_FORMAL_HEARTH_PROMPT);
@@ -1254,6 +1310,63 @@ function ConnectionSection({
           />
         </div>
       </section>
+
+      {isConnected && (
+        <section>
+          <SectionHead title="布局" />
+          <div className="st-card">
+            <Lead
+              icon={<GlobeIcon />}
+              title="主屏布局各自独立"
+              desc="这边怎么排都不会改动正式版；正式版那边新增的应用会自动排到主屏末尾。可以把正式版当前的布局复制过来作为起点，复制之后仍然各改各的。"
+              right={
+                <LeadRight>
+                  <button type="button" className="btn sm" disabled={busy} onClick={() => void importLayout()}>
+                    复制正式版布局
+                  </button>
+                </LeadRight>
+              }
+            />
+          </div>
+        </section>
+      )}
+
+      {isConnected && report && (
+        <section>
+          <SectionHead title="首次同步结果" />
+          <div className="st-card">
+            <div className="st-sub pad" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="st-ds">
+                已上传 {report.pushed.length} 个 · 正式版已有同名的 {report.kept.length} 个（以正式版为准）· 未完成 {report.failed.length} 项
+              </div>
+              {report.failed.map((f) => (
+                <div key={f.id} className="st-ds" style={{ color: 'var(--bad)' }}>
+                  {f.id === '*' ? '全部' : f.id}：{f.reason}
+                </div>
+              ))}
+              {report.keys.length > 0 && (
+                <div className="st-ds">
+                  正式版为上传的应用签发了新的通知密钥（插件原密钥已作废；新密钥仅展示这一次，插件自己留一份供 hearth_notify 使用）：
+                  {report.keys.map((k) => (
+                    <div key={k.id} className="st-key-new" style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 6 }}>
+                      <span style={{ flex: 1 }}>{k.name}：{k.notify_key}</span>
+                      <button type="button" className="btn sm pri" onClick={() => void copyKey(k.notify_key)}>
+                        <CopyIcon />
+                        复制
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div>
+                <button type="button" className="btn sm" onClick={() => void dismissReport()}>
+                  知道了
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section>
         <SectionHead title="连接已有正式版 Hearth" />
@@ -1280,7 +1393,7 @@ function ConnectionSection({
           </form>
         </div>
         <Footnote>
-          连接后插件仅读写正式版的桌面横向布局（desktop-horizontal），不会影响正式版里的手机或 iPad 独立布局；断开后本机原有数据仍完好保留。
+          断开后切回本机模式：上传过的应用仍留在本机，正式版那边的不变；主屏布局始终是插件自己的。
         </Footnote>
       </section>
     </div>

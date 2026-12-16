@@ -1,7 +1,9 @@
 import React, { useEffect } from 'react';
 import { resizeSafe } from '../../../hearth/web/src/grid/order';
 import { hearthApi } from './api';
-import { boardGrid, previewWidgetFor, WidgetFrame } from './BoardView';
+import { boardGrid } from './BoardView';
+import { planPreview, PreviewBody } from './embed/Preview';
+import { useFormalPage } from './embed/host';
 import {
   enterEditMode,
   getHearthState,
@@ -97,7 +99,8 @@ export function Overlays({
       : null;
   const menuSize: CardSize = menuItem?.size ?? menuApp?.size ?? 'icon';
   const previewApp = previewAppId ? apps.find((a) => a.id === previewAppId) || null : null;
-  const previewTarget = previewApp ? previewWidgetFor(previewApp) : null;
+  const page = useFormalPage();
+  const previewPlan = previewApp ? planPreview(previewApp, page) : null;
 
   // While editing, a size change is a draft operation (undoable, saved on「完成」) so multi-instance
   // cards keep their own size. It goes through resizeSafe so pinned layouts push neighbours right.
@@ -377,23 +380,23 @@ export function Overlays({
             role="dialog"
             aria-modal="true"
             aria-label={`${previewApp.name} 快速预览`}
+            data-orient={previewPlan?.kind === 'page' && previewPlan.portrait ? 'portrait' : 'landscape'}
             style={{
               position: 'relative',
-              width: 'min(720px, calc(100% - 48px))',
-              height: 'min(520px, calc(100% - 48px))',
+              width: previewPlan?.kind === 'page' && previewPlan.portrait ? 'min(480px, calc(100% - 48px))' : 'min(720px, calc(100% - 48px))',
+              height: previewPlan?.kind === 'page' && previewPlan.portrait ? 'min(660px, calc(100% - 48px))' : 'min(520px, calc(100% - 48px))',
             }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="pvx-page">
-              {previewTarget ? (
-                <WidgetFrame
+              {previewPlan && previewPlan.kind !== 'card' ? (
+                <PreviewBody
+                  plan={previewPlan}
                   app={previewApp}
-                  decl={previewTarget.decl}
-                  size={previewTarget.size}
                   mode={mode}
                   themeVersion={theme?.version ?? 1}
                   localBaseUrl={localBaseUrl}
-                  interactive
+                  pageOrigin={page.origin}
                 />
               ) : (
                 <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -410,7 +413,7 @@ export function Overlays({
               <div className="pvx-ttl">
                 <span className="pvx-mini">{previewApp.name.slice(0, 1).toUpperCase()}</span>
                 <span className="pvx-name">{previewApp.name}</span>
-                <span className="pvx-tag">{previewTarget ? (previewTarget.decl.as_preview ? '快览页' : previewTarget.size.toUpperCase()) : '信息名片'}</span>
+                <span className="pvx-tag">{previewPlan && 'label' in previewPlan ? previewPlan.label : '信息名片'}</span>
               </div>
               <button type="button" className="btn" onClick={() => askAgentForWidget(previewApp.id, previewApp.name)}>
                 让 Agent 优化组件

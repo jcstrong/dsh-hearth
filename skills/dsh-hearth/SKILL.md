@@ -13,6 +13,16 @@ description: Build, host, and manage local self-hosted web apps, 5-size Bento wi
 - `hearth_task_open`：做组件或改应用前先调用，读取该应用档案、脱敏数据源与代理地址。
 - `hearth_integration_set`：为应用登记数据源（API/CLI/Local）并只写式保存密钥。
 - `hearth_notify`：代应用发通知（支持 `dedupe_key` 去重、按应用静音、免打扰时段与 Bark 推送）。
+- `hearth_connect_remote`：连接已有的正式版 Hearth（`action=connect` + `url`）。
+
+## 连接正式版后的同步模式
+
+连接后应用两边对等合并：首次连接把插件里已有的应用上传到正式版（同名以正式版为准），之后两边共用正式版的应用表，增删改实时一致；主屏布局、主题、免打扰与 Bark 仍是插件自己的。此时：
+
+- `hearth_app_list` 列出的是合并后的应用（`origin="formal"` 来自正式版，`local_only=true` 的「Agent 值守」只在插件里）。
+- `hearth_app_publish` 传 `url` 登记链接应用；传 `html` 的单文件网页仍由插件托管，同时上传到正式版（多文件 `files` 只托管本机）。
+- `hearth_widget_set` 的 `template` 卡会按正式版的托管页上传。
+- `hearth_notify` 发到正式版的通知中心，用的是正式版签发的密钥：插件上传应用时自动取得；对正式版原有的应用会返回 `formal_key_missing`，需要用户在 Hearth 设置里对该应用「重新生成」一次正式版密钥（旧密钥作废）。
 
 ## 五档卡片尺寸规范
 

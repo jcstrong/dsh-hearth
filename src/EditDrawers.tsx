@@ -50,7 +50,6 @@ export function EditDrawers({ onStartAgentSession }: { onStartAgentSession: (pro
 
 function AddAppDrawerBody({ onStartAgentSession }: { onStartAgentSession: (prompt: string) => void }) {
   const apps = useHearthStore((s) => s.apps);
-  const remote = useHearthStore((s) => s.remote);
   const editDraft = useHearthStore((s) => s.editDraft) ?? [];
 
   const [tab, setTab] = useState<'link' | 'static'>('link');
@@ -64,7 +63,7 @@ function AddAppDrawerBody({ onStartAgentSession }: { onStartAgentSession: (promp
 
   const placedAppIds = new Set(editDraft.filter((it) => it.kind === 'app' && it.app_id).map((it) => it.app_id!));
   const hiddenApps = apps.filter((a) => !placedAppIds.has(a.id));
-  const canRestoreBuiltinWatch = remote.mode === 'local' && !apps.some((a) => a.id === 'dsh-watch');
+  const canRestoreBuiltinWatch = !apps.some((a) => a.id === 'dsh-watch');
 
   const restoreBuiltinWatch = async () => {
     setSubmitting(true);

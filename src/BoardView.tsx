@@ -21,7 +21,10 @@ import { pack } from '../../../hearth/web/src/grid/pack';
 import { BellIcon, GearIcon, SearchIcon, SparkleTilesIcon } from '../../../hearth/web/src/home/icons';
 import { fadeState, scrollLeftForTrackX, snapAnchors, thumbMetrics, wheelToScrollDelta } from '../../../hearth/web/src/home/scroll';
 import { canvasFrameStyle } from '../../../hearth/web/src/lib/canvas';
+import { blockContent } from '../../../hearth/web/src/lib/widget';
 import type { Grid } from '../../../hearth/web/src/lib/types';
+import { EmbedCard } from './embed/EmbedCard';
+import { formalApp } from './embed/host';
 import {
   cancelEditMode,
   cloneItems,
@@ -248,6 +251,19 @@ export function WidgetFrame({
 function Monogram({ app }: { app: HearthApp }) {
   const [imgFailed, setImgFailed] = useState(false);
   useEffect(() => setImgFailed(false), [app.icon_url]);
+  const icon = app.icon;
+  // The formal Hearth's icon kinds, drawn as its AppIcon draws them (a measured, plated or mono
+  // image aside: the plain picture is what a tile shows at this size).
+  if (icon?.type === 'builtin' && icon.builtin && BUILTIN_ART[icon.builtin]) {
+    return (
+      <span className="builtin-icon" data-builtin={icon.builtin} aria-hidden="true">
+        <svg viewBox="0 0 24 24">{BUILTIN_ART[icon.builtin]}</svg>
+      </span>
+    );
+  }
+  if (icon?.emoji && (icon.type === 'emoji' || imgFailed)) {
+    return <span className="emoji" aria-hidden="true">{icon.emoji}</span>;
+  }
   if (app.icon_url && !imgFailed) {
     return (
       <img
@@ -259,21 +275,39 @@ function Monogram({ app }: { app: HearthApp }) {
     );
   }
   const g = app.glyph || { bgLight: '#E8EEF9', fgLight: '#2F6FEB', bgDark: '#23324D', fgDark: '#82B1FF' };
-  const initials = (app.name || app.id).trim().slice(0, 2).toUpperCase();
+  const initials = icon?.glyph?.char || (app.name || app.id).trim().slice(0, 2).toUpperCase();
   return (
     <div
       className="mg"
       style={{
-        '--mg-bg-l': g.bgLight,
-        '--mg-fg-l': g.fgLight,
-        '--mg-bg-d': g.bgDark,
-        '--mg-fg-d': g.fgDark,
+        '--mg-bg-l': icon?.glyph?.light.bg || g.bgLight,
+        '--mg-fg-l': icon?.glyph?.light.fg || g.fgLight,
+        '--mg-bg-d': icon?.glyph?.dark.bg || g.bgDark,
+        '--mg-fg-d': icon?.glyph?.dark.fg || g.fgDark,
       } as React.CSSProperties}
     >
       {initials}
     </div>
   );
 }
+
+// The line drawing of each official app's icon, as the formal Hearth's AppIcon draws it.
+const BUILTIN_ART: Record<string, React.ReactNode> = {
+  system: (
+    <>
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M7 20h10M12 16v4" />
+      <path className="acc" d="M7 12l2-3 2 2 2-4 2 3" />
+    </>
+  ),
+  containers: (
+    <>
+      <rect className="acc" x="7.5" y="3" width="9" height="8" rx="1.6" />
+      <rect x="3" y="13" width="8.5" height="8" rx="1.6" />
+      <rect x="12.5" y="13" width="8.5" height="8" rx="1.6" />
+    </>
+  ),
+};
 
 interface ActiveDrag {
   key: string;
@@ -703,19 +737,17 @@ export function BoardView({
             </div>
           ) : (
             <div className="tb">
-              {remote.mode !== 'remote' && (
-                <button
-                  type="button"
-                  className="tb-expand-btn connect-formal-btn"
-                  data-hearth-action="connect-formal"
-                  aria-label="连接到正式版"
-                  title="连接到正式版"
-                  onClick={() => onStartAgentSession(INSTALL_FORMAL_HEARTH_PROMPT)}
-                >
-                  <ConnectFormalIcon />
-                  <span className="tb-expand-lbl">连接到正式版</span>
-                </button>
-              )}
+              <button
+                type="button"
+                className="tb-expand-btn connect-formal-btn"
+                data-hearth-action="connect-formal"
+                aria-label={remote.mode === 'remote' ? '正式版连接设置' : '连接到正式版'}
+                title={remote.mode === 'remote' ? '正式版连接设置' : '连接到正式版'}
+                onClick={() => patchHearthState({ settingsPage: { kind: 'connection' }, bellOpen: false, contextMenu: null })}
+              >
+                <ConnectFormalIcon />
+                <span className="tb-expand-lbl">{remote.mode === 'remote' ? '已连接正式版' : '连接到正式版'}</span>
+              </button>
               <button
                 type="button"
                 className="tb-expand-btn agent-create-btn"
@@ -913,7 +945,11 @@ export function BoardView({
 
                     const app = item.app_id ? appById.get(item.app_id) : undefined;
                     if (!app) return null;
-                    const decl = widgetForSize(app, item.size);
+                    // What the block shows, by the formal Hearth's own rule: a framed page region
+                    // where one has a crop for this size, else the app's page for the size, else
+                    // the enlarged logo.
+                    const block = blockContent(formalApp(app), item.size, false);
+                    const decl = block ? block.decl : null;
                     const isSel = selectedKey === app.id;
                     const fbLogoPx = Math.round(Math.min(rect.width, rect.height) * 0.4);
 
@@ -935,7 +971,7 @@ export function BoardView({
                       >
                         <TileBoundary appName={app.name}>
                           <div
-                            className={`t${decl ? ' wgt' : item.size === 'icon' ? ' icon' : ' fb'}${isSel ? ' sel' : ''}`}
+                            className={`t${block ? ' wgt' : item.size === 'icon' ? ' icon' : ' fb'}${isSel ? ' sel' : ''}`}
                             role="button"
                             tabIndex={0}
                             aria-label={`${app.name}${editing ? '（拖动调整位置）' : '（点击在浏览器打开）'}`}
@@ -989,12 +1025,16 @@ export function BoardView({
                                 −
                               </button>
                             )}
-                            {decl ? (
+                            {block?.kind === 'embed' ? (
+                              <div style={{ width: '100%', height: '100%', borderRadius: 'var(--r)', overflow: 'hidden', position: 'relative' }}>
+                                <EmbedCard app={app} decl={block.decl as unknown as HearthWidget} size={block.size} crop={block.crop} editing={editing} />
+                              </div>
+                            ) : block?.kind === 'page' ? (
                               <div style={{ width: '100%', height: '100%', borderRadius: 'var(--r)', overflow: 'hidden', position: 'relative' }}>
                                 <WidgetFrame
                                   app={app}
-                                  decl={decl}
-                                  size={item.size as WidgetSize}
+                                  decl={decl as unknown as HearthWidget}
+                                  size={block.size}
                                   mode={mode}
                                   themeVersion={themeVersion}
                                   localBaseUrl={localBaseUrl}

@@ -13,11 +13,42 @@ export interface LayoutItem {
 
 export interface HearthWidget {
   name: string;
-  source: 'template' | 'page';
+  source: 'template' | 'page' | 'embed';
   sizes: WidgetSize[];
   as_preview?: boolean;
   refresh?: number;
   template_data?: Record<string, unknown>;
+  /** source="embed": the page region, exactly as the formal Hearth declares it. */
+  embed?: { url: string; remote_url?: string; crop?: WidgetCrop; crops?: Partial<Record<WidgetSize, WidgetCrop>>; preview_only?: boolean };
+  /** source="page": who serves the page — Hearth (proxied), the app itself, or the formal binary. */
+  page?: { hosting: 'hearth' | 'app' | 'builtin'; version?: number; entry?: string };
+}
+
+export interface WidgetCrop {
+  ref_width: number;
+  ref_height: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  fit?: string;
+  fill?: string;
+  edges?: Record<string, unknown>;
+  corners?: Record<string, unknown>;
+  schemes?: Record<string, unknown>;
+  engine?: string;
+  engines?: Record<string, unknown>;
+}
+
+/** An app icon as the formal Hearth describes it (the board draws each type its way). */
+export interface HearthIconMeta {
+  type: 'image' | 'emoji' | 'glyph' | 'builtin';
+  builtin?: string;
+  src?: string;
+  dark?: string;
+  mono?: string;
+  emoji?: string;
+  glyph?: { char: string; light: { bg: string; fg: string }; dark: { bg: string; fg: string } };
 }
 
 export interface HearthIntegration {
@@ -37,6 +68,12 @@ export interface HearthApp {
   description: string;
   workdir: string;
   kind: string;
+  /** How the formal Hearth registered the app (cli | api | mcp | discovered | manual | builtin). */
+  source?: string;
+  /** 'formal' while the app's definition lives on the connected formal Hearth, else 'local'. */
+  origin?: 'local' | 'formal';
+  /** An app of this DSH Host alone (Agent Watch): never merged, always served and drawn here. */
+  local_only?: boolean;
   size: CardSize;
   position: number;
   url: string;
@@ -50,6 +87,20 @@ export interface HearthApp {
   notify_configured: boolean;
   notify_key_hint: string;
   muted_until: number | null;
+  icon?: HearthIconMeta | null;
+  preview_orientation?: string;
+  /** The formal Hearth's own addresses, which its embed and open rules rewrite from. */
+  formal?: {
+    local_url: string;
+    remote_url: string;
+    alt_urls: string[];
+    lan_port: number;
+    url: string;
+    kind: string;
+    health: string;
+  };
+  /** Sync mode only: whether this plugin holds a formal notify key for the app. */
+  formal_key_held?: boolean;
   glyph?: {
     bgLight: string;
     fgLight: string;
@@ -141,6 +192,18 @@ export interface RemoteConnectionInfo {
   host_name?: string;
   version?: string;
   connected_at?: number;
+  /** The formal Hearth could not be reached and the last copy of its apps is shown. */
+  stale?: boolean;
+  /** What the first sync did, until dismissed; the formal notify keys in it are shown only here. */
+  sync_report?: SyncReport | null;
+}
+
+export interface SyncReport {
+  pushed: string[];
+  kept: string[];
+  failed: { id: string; reason: string }[];
+  keys: { id: string; name: string; notify_key: string }[];
+  at?: number;
 }
 
 export interface BootPayload {

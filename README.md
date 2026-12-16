@@ -35,7 +35,7 @@ Or via CLI:
 dsh plugin --profile desktop add dsh-hearth
 ```
 
-Registry installs get version checks and one-click updates from the **Plugins** page. To try a release published within the last 24 hours right away, name the version explicitly (`dsh-hearth@0.1.0`), because pnpm skips releases younger than 24 hours by default.
+Registry installs get version checks and one-click updates from the **Plugins** page. To try a release published within the last 24 hours right away, name the version explicitly (e.g. `dsh-hearth@0.1.1`), because pnpm skips releases younger than 24 hours by default.
 
 ### Option 2: Via DSH Plugin Market (Discover)
 
