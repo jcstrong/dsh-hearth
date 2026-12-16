@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - **Agent Watch loopback endpoints now require DSH Host admission.** `/api/builtin/dsh-watch/*` is admitted through DSH's own `connection.admit`, which applies the same Host/Origin source checks and session-cookie verification as every authenticated DSH route. When the `connection` service is unavailable the endpoints stay closed (503); there is deliberately no fallback that only inspects the loopback address, the `Host` header or the `Origin` header. Previously a local process or any web page in the user's browser could read live session titles and change the reminder rules.
 - **Origin policy on the watch endpoints.** Sandboxed widget pages (`Origin: null`) may only read the snapshot; rule changes and test notifications are same-origin only. Preflight is refused for state-changing methods. A DNS-rebinding style `Host` header is refused even with a valid cookie.
 - **The notification intake no longer sends `Access-Control-Allow-Origin: *`.** `POST /api/notify` can trigger a Bark push, so it is now limited to the Host app's own pages and the sandboxed widget iframes it embeds. Any other web page is refused with `403` before the `notify_key` is even looked at.
-- Added `test/watch-access.test.js` (12 cases) and `test/notify-access.test.js` (7 cases) covering the above, including fail-closed behaviour when admission throws or is missing.
+- Added `test/watch-access.test.js` (13 cases) and `test/notify-access.test.js` (7 cases) covering the above, including fail-closed behaviour when admission throws or is missing.
 
 ### Changed
 
