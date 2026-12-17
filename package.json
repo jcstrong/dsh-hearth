@@ -55,6 +55,7 @@
     "docs/preview.svg",
     "icon.svg",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "dsh": {
