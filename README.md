@@ -2,7 +2,13 @@
 
 Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboard for local self-hosted web apps, 5-size Agent widgets, Space Quick Look previews, drag-and-drop layout editing, built-in Agent Watch (`dsh-watch`), optional formal Hearth sync, write-only data source proxies, and Bark push notifications.
 
-![DSH Hearth home screen inside DeepSeek Harness](docs/screenshots/v0-preview-dark.png)
+![DSH Hearth home screen inside DeepSeek Harness (light)](docs/screenshots/v0-preview-light.png)
+
+![DSH Hearth home screen in night mode](docs/screenshots/v0-preview-dark.png)
+
+| Appearance settings | Edit mode |
+|---|---|
+| ![Appearance settings](docs/screenshots/v0-aligned-appearance.png) | ![Edit mode: drag-and-drop layout](docs/screenshots/v0-edit-mode.png) |
 
 ## Features
 
