@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { addSpacer, appKey, newSpacerKey } from '../../../hearth/web/src/grid/order';
+import { addSpacer, instanceKey, newSpacerKey } from '../../../hearth/web/src/grid/order';
 import { hearthApi } from './api';
 import { CloseIcon } from './icons';
 import { AppearanceForm } from './SettingsModal';
@@ -81,10 +81,9 @@ function AddAppDrawerBody({ onStartAgentSession }: { onStartAgentSession: (promp
 
   const appendAppToDraft = (appId: string, cardSize: CardSize) => {
     const cur = getHearthState().editDraft ?? [];
-    const baseKey = appKey(appId);
-    let key = baseKey;
-    let n = 2;
-    while (cur.some((it) => it.key === key)) key = `${baseKey}#${n++}`;
+    // "app:<id>", or "app:<id>#<8 of a-z0-9>" for one more block: the keys a formal Hearth
+    // accepts too, since this board may be written back to it as it is.
+    const key = instanceKey(appId, cur);
     pushEditDraft([...cur, { key, kind: 'app', app_id: appId, size: cardSize }]);
   };
 

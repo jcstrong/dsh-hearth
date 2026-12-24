@@ -13,7 +13,7 @@ Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboa
 ## Features
 
 - **Horizontal Bento Home Screen**: Dedicated `Hearth` entry in the DSH left sidebar with real-time unread badge, drag-and-drop layout editing, OKLCH palettes, and light/dark/night themes.
-- **5-Size Widgets & Space Quick Look**: Supports `icon` (1×1), `s` (2×2), `m` (4×2), `l` (4×4), and `xl` (8×4) cards with template widgets, sandboxed HTML widget pages (`sandbox="allow-scripts"`), and interactive Space Quick Look previews.
+- **5-Size Widgets & Space Quick Look**: Supports `icon` (1×1), `s` (2×2), `m` (4×2), `l` (4×4), and `xl` (6×4) cards with template widgets, sandboxed HTML widget pages (`sandbox="allow-scripts"`), and interactive Space Quick Look previews. Hearth constrains safety, theme tokens, canvas and the data channel only — the layout of a widget page is the agent's to design.
 - **Built-in Agent Watch (`dsh-watch`)**: Monitors running DSH sessions, approval requests, user questions, and background jobs, surfacing live cards and Bark mobile alerts.
 - **Native DSH Agent Tools & Built-in Skill**:
   - `hearth_app_list`
@@ -25,7 +25,7 @@ Hearth home screen plugin for DeepSeek Harness (DSH): a horizontal Bento dashboa
   - `hearth_connect_remote`
 - **Write-Only Data Source Secrets & Read-Only Proxy**: Secrets are never returned by any API or Agent tool; widgets read upstream APIs through a same-origin `GET`/`HEAD`-only proxy locked to the configured upstream origin.
 - **Notification Center & Bark Push**: Per-app mute, multi-window quiet hours (DND), deduplication keys, live sidebar badge via SSE, and Bark mobile push (`https://api.day.app` or self-hosted, with custom notification icon support).
-- **Formal Hearth Sync Mode**: Connect to an existing formal Hearth server to merge apps both ways — apps made here are pushed there on the first connect, then both sides share one app registry in real time, with cards and previews drawn exactly as the formal Hearth draws them (framed page regions, hosted pages, templates, icons). The board layout and every setting stay the plugin's own; notifications go to the formal center under its keys.
+- **Formal Hearth Sync Mode**: Connect to an existing formal Hearth server and it holds the one set to maintain: apps made here are pushed there on the first connect — to the end of its board, with their card size, cards, previews and data sources — and from then on the app registry, theme, home screen name, quiet hours and Bark devices are the formal Hearth's, changed in real time from either side, with cards and previews drawn exactly as the formal Hearth draws them. After the first sync the plugin asks once whether this panel keeps the same layout as the formal Hearth (edits write straight back, with the formal Hearth's conflict check) or arranges an independent copy of it; the DSH-only Agent Watch card stays on this panel. Notifications go to the formal center under its keys.
 
 ## Installation
 

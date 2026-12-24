@@ -1,10 +1,12 @@
 // DSH Hearth Host Plugin for DeepSeek Harness
 // Two modes:
 //   - Local mode (default): local SQLite ($DSH_HOME/hearth/hearth.db) + loopback static/widget/proxy/notify server
-//   - Sync mode (connected to a formal Hearth): the app registry is shared — apps made here are pushed
-//     there on the first sync and every app read/write goes there, so both sides hold the same apps
-//     drawn the same way — while the board layout, the settings (theme, name, DND, Bark devices) and
-//     the DSH-only built-ins stay this plugin's own. Notifications are the formal Hearth's.
+//   - Sync mode (connected to a formal Hearth): the formal Hearth holds the one set — the app registry
+//     (apps made here are pushed there on the first sync, to the end of its board, with their cards
+//     and previews), the theme, the home screen name, quiet hours, the Bark devices and, unless the
+//     user picks an independent layout for this panel, the board layout. The DSH-only built-ins
+//     (Agent Watch) stay this plugin's own, their card laid over the formal board. Notifications are
+//     the formal Hearth's.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -63,7 +65,8 @@ export function apply(ctx, config = {}) {
   let hosting = null;
   const store = new HearthStore({
     dataDir: typeof config?.dataDir === 'string' && config.dataDir.trim() ? config.dataDir.trim() : undefined,
-    // Layout and settings are local in both modes, so their events always reach the board.
+    // Every local write (apps while local, the built-ins' notifications, the local layout and settings)
+    // reaches the board; while connected the adapter relays the formal Hearth's own events the same way.
     onEvent: (type, payload) => broadcast(type, payload),
     getBaseUrl: () => (hosting ? hosting.getBaseUrl() : ''),
   });
@@ -191,7 +194,15 @@ export function apply(ctx, config = {}) {
           sendJson(res, 200, { cleared: true });
           return;
         }
-        // One-time copy of the formal board over this plugin's own; they are independent afterwards.
+        // The user's answer to the question asked after the first sync: the same board as the formal
+        // Hearth, or an independent arrangement for this panel (which starts as a copy of that board).
+        if ((req.method === 'PUT' || req.method === 'POST') && sub === '/api/connection/layout-mode') {
+          if (!useRemote) { sendJson(res, 400, { code: 'not_connected', message: '未连接正式版' }); return; }
+          sendJson(res, 200, await remote.setLayoutMode((await json()).layout_mode));
+          return;
+        }
+        // An independent layout starts over as a copy of the formal board; following it, there is
+        // nothing to copy (the adapter says so).
         if (req.method === 'POST' && sub === '/api/connection/import-layout') {
           if (!useRemote) { sendJson(res, 400, { code: 'not_connected', message: '未连接正式版' }); return; }
           sendJson(res, 200, await remote.importFormalLayout());
@@ -252,71 +263,75 @@ export function apply(ctx, config = {}) {
           return;
         }
 
-        // ---- Layout, theme, site name, DND, Bark devices: this plugin's own in both modes ----
+        // ---- Layout, theme, site name, DND, Bark devices: the formal Hearth's while connected ----
         if (sub === '/api/settings') {
           if (req.method === 'GET') {
-            sendJson(res, 200, store.getSiteSettings());
+            sendJson(res, 200, useRemote ? await remote.getSiteSettings() : store.getSiteSettings());
             return;
           }
           if (req.method === 'PUT') {
-            sendJson(res, 200, store.updateSiteSettings(await json()));
+            const body = await json();
+            sendJson(res, 200, useRemote ? await remote.updateSiteSettings(body) : store.updateSiteSettings(body));
             return;
           }
         }
         if (sub === '/api/theme') {
           if (req.method === 'GET') {
-            sendJson(res, 200, store.getTheme());
+            sendJson(res, 200, useRemote ? await remote.getTheme() : store.getTheme());
             return;
           }
           if (req.method === 'PUT') {
-            sendJson(res, 200, store.updateTheme(await json()));
+            const body = await json();
+            sendJson(res, 200, useRemote ? await remote.updateTheme(body) : store.updateTheme(body));
             return;
           }
         }
         if (sub === '/api/layout') {
           if (req.method === 'GET') {
-            sendJson(res, 200, store.getLayout(await boardApps(), store.getTheme()));
+            sendJson(res, 200, useRemote ? await remote.getLayout() : store.getLayout(await boardApps(), store.getTheme()));
             return;
           }
           if (req.method === 'PUT') {
             const body = await json();
-            sendJson(res, 200, store.saveLayout(body, await boardApps()));
+            sendJson(res, 200, useRemote ? await remote.saveLayout(body) : store.saveLayout(body, await boardApps()));
             return;
           }
         }
         if (sub === '/api/notify/dnd') {
           if (req.method === 'GET') {
-            sendJson(res, 200, store.getDnd());
+            sendJson(res, 200, useRemote ? await remote.getDnd() : store.getDnd());
             return;
           }
           if (req.method === 'PUT') {
-            sendJson(res, 200, store.setDnd(await json()));
+            const body = await json();
+            sendJson(res, 200, useRemote ? await remote.setDnd(body) : store.setDnd(body));
             return;
           }
         }
         if (sub === '/api/notify/devices') {
           if (req.method === 'GET') {
-            sendJson(res, 200, store.listBarkDevicesSafe());
+            sendJson(res, 200, useRemote ? await remote.listBarkDevices() : store.listBarkDevicesSafe());
             return;
           }
           if (req.method === 'POST') {
-            sendJson(res, 200, store.addBarkDevice(await json()));
+            const body = await json();
+            sendJson(res, 200, useRemote ? await remote.addBarkDevice(body) : store.addBarkDevice(body));
             return;
           }
         }
         if (req.method === 'POST' && sub === '/api/notify/devices/test') {
-          sendJson(res, 200, await store.testBark());
+          sendJson(res, 200, useRemote ? await remote.testBark() : await store.testBark());
           return;
         }
         const barkOneTest = /^\/api\/notify\/devices\/([^/]+)\/test$/.exec(sub);
         if (req.method === 'POST' && barkOneTest) {
-          sendJson(res, 200, await store.testBark(decodeURIComponent(barkOneTest[1])));
+          sendJson(res, 200, useRemote ? await remote.testBark(decodeURIComponent(barkOneTest[1])) : await store.testBark(decodeURIComponent(barkOneTest[1])));
           return;
         }
         const barkDel = /^\/api\/notify\/devices\/([^/]+)$/.exec(sub);
         if (req.method === 'DELETE' && barkDel) {
-          store.removeBarkDevice(decodeURIComponent(barkDel[1]));
-          sendJson(res, 200, { deleted: true });
+          const name = decodeURIComponent(barkDel[1]);
+          sendJson(res, 200, useRemote ? await remote.removeBarkDevice(name) : (store.removeBarkDevice(name), { deleted: true }));
           return;
         }
 

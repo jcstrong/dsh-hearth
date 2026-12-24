@@ -2,6 +2,19 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **Widget layout is the agent's.** The skill's per-size "适用场景" column and the tool descriptions no longer prescribe a layout: `hearth_task_open` now returns Hearth's hard constraints (safety, theme tokens, canvas, data channel, fallbacks) plus an explicit delegation of layout to the agent, and the kit classes are listed as an optional menu rather than a skeleton. The `xl` grid span is corrected from 8×4 to 6×4 in the tool description, skill and README.
+- **`hearth_widget_set` gained `dry_run`.** Connected to a formal Hearth, a dry run lints and temporarily installs the page without writing; the reply now carries `status`, `change_id`, `preview_url` and the server's lint `warnings` (previously dropped), so agents can clear lint before the real write. `RemoteHearthAdapter.writeWidget` is the new entry; `upsertWidget` keeps returning the app alone.
+- Added `test/widget-dry-run.test.js` covering the dry run (lint warning surfaced, nothing written) and the real write against a formal Hearth binary.
+- **The formal Hearth holds the one set.** While connected, the board layout, theme, home screen name, quiet hours and Bark devices are the formal Hearth's — read from and written to it, changed in real time from either side — instead of a second set of the plugin's own. After a first sync the plugin asks once whether this panel keeps the same layout as the formal Hearth (`follow`, the default until answered: edits write straight back and the formal Hearth's conflict check surfaces as a 409 the board reloads on) or arranges an independent copy (`independent`, which starts as a copy of the formal board and can be re-copied from it). The DSH-only Agent Watch card is laid over the formal board at the end and never written to it. When the formal Hearth cannot be reached the last copy is shown (`stale`) and saves are refused. The "copy the formal layout once" action is now only the starting point of an independent layout.
+- **The first sync carries an app's whole configuration.** Apps made in the plugin take the end of the formal board with the card size they have here, and their data sources go with their secrets (write-only there too), so their cards keep reading through the formal Hearth's proxy.
+- `hearth_connect_remote` gained `action=set_layout_mode` (`layout_mode`: `follow` | `independent`); its `connect` reply carries `layout_mode` and an `ask_user` prompt until the user has answered. `hearth_app_publish` places a new app at the end of the formal board with its `size`.
+- A second block of an app is keyed `app:<id>#<8 of a-z0-9>`, the key a formal Hearth accepts, so a board is written back as it is.
+- `test/sync-mode.test.js` and `test/sync-routes.test.js` are rewritten for the above around the new `test/_formal.js`.
+
 ## [0.1.1] - 2026-12-17
 
 ### Security

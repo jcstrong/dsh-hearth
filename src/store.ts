@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { compactFill } from '../../../hearth/web/src/grid/order';
 import { connectEvents } from '../../../hearth/web/src/lib/sse';
 import type { Grid } from '../../../hearth/web/src/lib/types';
-import { API_PREFIX, hearthApi } from './api';
+import { HearthApiError, API_PREFIX, hearthApi } from './api';
 import type {
   BarkDevice,
   DndState,
@@ -219,7 +219,11 @@ export async function commitEditMode(): Promise<void> {
   } catch (e) {
     patchHearthState({ savingLayout: false });
     const msg = e instanceof Error ? e.message : String(e);
-    if (msg.includes('conflict') || msg.includes('409')) {
+    // While the board follows a formal Hearth, a save based on a board it has moved on from is
+    // refused there (409 layout_conflict); the server names the case in its code, not its message.
+    const conflict = (e instanceof HearthApiError && (e.code === 'layout_conflict' || e.status === 409))
+      || msg.includes('conflict') || msg.includes('409');
+    if (conflict) {
       showToast('布局保存冲突，正在重新加载…', 4500);
       void refreshBoot();
     } else {
@@ -299,10 +303,13 @@ export function startHearthSync(): void {
     {
       onEvent(ev) {
         const type = ev.type as string;
-        if (type === 'apps.changed' || type === 'layout.changed' || type === 'theme.changed' || type === 'settings.changed') {
+        const data = (ev as unknown as { data?: Record<string, unknown> }).data || {};
+        // A formal Hearth names a changed home screen name only in its change log event.
+        const renamedElsewhere = type === 'change.recorded' && data.kind === 'settings';
+        if (type === 'apps.changed' || type === 'layout.changed' || type === 'theme.changed' || type === 'settings.changed' || renamedElsewhere) {
           void refreshBoot();
         } else if (type === 'notifications.changed') {
-          const d = (ev as unknown as { data?: Record<string, unknown> }).data || {};
+          const d = data;
           if (typeof d.unread === 'number') patchHearthState({ unread: d.unread });
           if (d.dnd) patchHearthState({ dnd: d.dnd as DndState });
           if (d.bark_changed) void refreshBoot();

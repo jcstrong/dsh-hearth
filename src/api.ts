@@ -9,6 +9,7 @@ import type {
   HearthLayout,
   HearthTheme,
   HearthThemeParams,
+  LayoutMode,
   LayoutItem,
   NotificationItem,
   RemoteConnectionInfo,
@@ -17,6 +18,18 @@ import type { EmbedCheck } from '../../../hearth/web/src/lib/types';
 
 export const API_PREFIX = '/_hearth';
 const enc = encodeURIComponent;
+
+/** A refused request: the server's message, with its code and status for the cases the board handles itself. */
+export class HearthApiError extends Error {
+  code: string;
+  status: number;
+  constructor(message: string, code: string, status: number) {
+    super(message);
+    this.name = 'HearthApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
 
 async function req<T>(method: string, subPath: string, body?: unknown): Promise<T> {
   const res = await fetch(`${API_PREFIX}${subPath}`, {
@@ -34,7 +47,8 @@ async function req<T>(method: string, subPath: string, body?: unknown): Promise<
     const msg = typeof parsed === 'object' && parsed && 'message' in parsed
       ? String((parsed as { message: unknown }).message)
       : `HTTP ${res.status}`;
-    throw new Error(msg);
+    const code = typeof parsed === 'object' && parsed && 'code' in parsed ? String((parsed as { code: unknown }).code) : '';
+    throw new HearthApiError(msg, code, res.status);
   }
   return parsed as T;
 }
@@ -54,6 +68,9 @@ export const hearthApi = {
   }>('PUT', '/api/connection', { url }),
   disconnectRemote: () => req<RemoteConnectionInfo>('DELETE', '/api/connection'),
   clearSyncReport: () => req<{ cleared: boolean }>('DELETE', '/api/connection/sync-report'),
+  /** Records the user's answer: the formal Hearth's own board, or this panel's arrangement of it. */
+  setLayoutMode: (layout_mode: LayoutMode) => req<RemoteConnectionInfo>('PUT', '/api/connection/layout-mode', { layout_mode }),
+  /** An independent layout starts over as a copy of the formal board; refused while following it. */
   importFormalLayout: () => req<HearthLayout>('POST', '/api/connection/import-layout'),
   /** The formal Hearth's look at an embedded page; 404 unless connected. */
   embedCheck: (appId: string, name: string) =>

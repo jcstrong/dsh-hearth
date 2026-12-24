@@ -186,12 +186,20 @@ export interface HearthLayout {
   hidden: string[];
 }
 
+/**
+ * How this panel's board relates to the formal Hearth's while connected: `follow` shows and
+ * edits the formal board itself, `independent` arranges this panel's own copy of it. `null`
+ * until the user answers the question asked after the first sync; the panel follows meanwhile.
+ */
+export type LayoutMode = 'follow' | 'independent';
+
 export interface RemoteConnectionInfo {
   mode: 'local' | 'remote';
   url: string;
   host_name?: string;
   version?: string;
   connected_at?: number;
+  layout_mode?: LayoutMode | null;
   /** The formal Hearth could not be reached and the last copy of its apps is shown. */
   stale?: boolean;
   /** What the first sync did, until dismissed; the formal notify keys in it are shown only here. */

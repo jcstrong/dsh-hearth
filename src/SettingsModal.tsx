@@ -29,7 +29,7 @@ import {
   showToast,
   useHearthStore,
 } from './store';
-import type { CardSize, DndWindow, HearthApp, HearthPalette, HearthThemeParams, RemoteConnectionInfo } from './types';
+import type { CardSize, DndWindow, HearthApp, HearthPalette, HearthThemeParams, LayoutMode, RemoteConnectionInfo } from './types';
 
 const RADIUS = { min: 8, max: 32, presets: [12, 20, 28] };
 const GAP = { min: 8, max: 24, presets: [12, 16, 20] };
@@ -414,6 +414,8 @@ export function SettingsModal({ onStartAgentSession }: { onStartAgentSession: (p
 function GeneralSection({ siteName }: { siteName: string }) {
   const [nameInput, setNameInput] = useState(siteName);
   useEffect(() => setNameInput(siteName), [siteName]);
+  // The name is the formal Hearth's while connected, and it caps the name at 40 characters.
+  const connected = useHearthStore((s) => s.remote.mode === 'remote');
 
   const saveSiteName = async () => {
     const trimmed = nameInput.trim();
@@ -444,7 +446,7 @@ function GeneralSection({ siteName }: { siteName: string }) {
                 id="hl-site-name"
                 className="st-inp"
                 value={nameInput}
-                maxLength={48}
+                maxLength={connected ? 40 : 48}
                 onChange={(e) => setNameInput(e.target.value)}
                 onBlur={() => void saveSiteName()}
                 onKeyDown={(e) => { if (e.key === 'Enter') void saveSiteName(); }}
@@ -1172,6 +1174,22 @@ function ConnectionSection({
   }, [remote.url]);
 
   const isConnected = remote.mode === 'remote' && Boolean(remote.url);
+  // null until the user answers the question asked after the first sync; the panel follows the
+  // formal board meanwhile.
+  const layoutMode: LayoutMode | null = remote.layout_mode ?? null;
+
+  const pickLayoutMode = async (mode: LayoutMode) => {
+    setBusy(true);
+    try {
+      await hearthApi.setLayoutMode(mode);
+      await refreshBoot();
+      showToast(mode === 'follow' ? '主屏布局已与正式版一致' : '已改用独立布局：以正式版当前布局为起点', 4500);
+    } catch (err) {
+      showToast(`切换布局模式失败：${err instanceof Error ? err.message : String(err)}`, 4500);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const testConn = async () => {
     if (!urlInput.trim()) {
@@ -1207,7 +1225,7 @@ function ConnectionSection({
       const pushed = info.sync?.pushed?.length || 0;
       const failed = info.sync?.failed?.length || 0;
       showToast(
-        `已连接到正式版 Hearth（${info.host_name || info.url}）${pushed ? `，已上传 ${pushed} 个本机应用` : ''}${failed ? `，${failed} 项未完成` : ''}`,
+        `已连接到正式版 Hearth（${info.host_name || info.url}）${pushed ? `，已上传 ${pushed} 个本机应用` : ''}${failed ? `，${failed} 项未完成` : ''}${info.layout_mode == null ? '；请选择主屏布局：与正式版一致，或独立布局' : ''}`,
         5000,
       );
     } catch (err) {
@@ -1239,7 +1257,7 @@ function ConnectionSection({
     try {
       await hearthApi.importFormalLayout();
       await refreshBoot();
-      showToast('已复制正式版当前的布局；之后两边的布局各自独立');
+      showToast('已以正式版当前的布局重新开始；之后两边的布局各自独立');
     } catch (err) {
       showToast(`复制布局失败：${err instanceof Error ? err.message : String(err)}`, 4500);
     } finally {
@@ -1271,11 +1289,11 @@ function ConnectionSection({
         <div className="st-card">
           <Lead
             icon={<GlobeIcon />}
-            title={isConnected ? `已连接正式版 · ${remote.host_name || remote.url}${remote.stale ? '（离线，显示上次同步的应用）' : ''}` : '当前为本机模式'}
+            title={isConnected ? `已连接正式版 · ${remote.host_name || remote.url}${remote.stale ? '（离线，显示上次同步的内容，暂不能保存）' : ''}` : '当前为本机模式'}
             desc={
               isConnected
-                ? `应用与 ${remote.url}${remote.version ? `（v${remote.version}）` : ''} 共用一份：首次连接时本机应用已上传，之后两边的增删改实时一致，组件与预览按正式版的方式显示。主屏布局、主题、免打扰与 Bark 仍是插件自己的；通知走正式版的通知密钥。`
-                : '数据保存在本机 $DSH_HOME/hearth，随 DSH 启停。连接已有正式版后，应用两边合并（本机已有的应用会先上传），布局和设置互不影响。'
+                ? `应用、主题、主屏名称、免打扰与 Bark 都是 ${remote.url}${remote.version ? `（v${remote.version}）` : ''} 上的那一份：两边的改动实时一致，只维护一套。通知走正式版的通知密钥。主屏布局默认也与正式版一致，可以在下面改为独立布局。`
+                : '数据保存在本机 $DSH_HOME/hearth，随 DSH 启停。连接已有正式版后，本机应用会上传到正式版主屏的末尾（带上卡片尺寸、组件、预览与数据源），之后一切以正式版为准。'
             }
             right={
               isConnected ? (
@@ -1313,20 +1331,40 @@ function ConnectionSection({
 
       {isConnected && (
         <section>
-          <SectionHead title="布局" />
+          <SectionHead
+            title="主屏布局"
+            right={
+              layoutMode === 'independent' ? (
+                <button type="button" className="btn sm" disabled={busy} onClick={() => void importLayout()}>
+                  从正式版重新复制
+                </button>
+              ) : undefined
+            }
+          />
           <div className="st-card">
             <Lead
               icon={<GlobeIcon />}
-              title="主屏布局各自独立"
-              desc="这边怎么排都不会改动正式版；正式版那边新增的应用会自动排到主屏末尾。可以把正式版当前的布局复制过来作为起点，复制之后仍然各改各的。"
-              right={
-                <LeadRight>
-                  <button type="button" className="btn sm" disabled={busy} onClick={() => void importLayout()}>
-                    复制正式版布局
-                  </button>
-                </LeadRight>
+              title={layoutMode === null ? '同步完成，请选择：与正式版一致，还是独立布局？' : layoutMode === 'follow' ? '与正式版一致' : '独立布局'}
+              desc={
+                layoutMode === 'independent'
+                  ? '这块面板自己排布：以正式版当时的布局为起点复制了一份，之后两边互不影响；应用、主题、主屏名称、免打扰与 Bark 仍是正式版的那一份。'
+                  : '这块面板显示并编辑正式版的主屏：这边的排布与尺寸改动直接写回正式版，正式版那边的改动也实时出现在这里。「Agent 值守」是 DSH 专属卡片，只在这块面板上显示，排在最后。'
               }
             />
+            <div className="st-sub pad">
+              <Seg
+                label="主屏布局"
+                value={layoutMode ?? ''}
+                options={[
+                  { value: 'follow', label: '与正式版一致' },
+                  { value: 'independent', label: '独立布局' },
+                ]}
+                onPick={(v) => void pickLayoutMode(v as LayoutMode)}
+              />
+              {layoutMode === null && (
+                <div className="st-ds" style={{ marginTop: 8 }}>只需要回答这一次；回答之前，面板按与正式版一致运行。</div>
+              )}
+            </div>
           </div>
         </section>
       )}
@@ -1393,7 +1431,7 @@ function ConnectionSection({
           </form>
         </div>
         <Footnote>
-          断开后切回本机模式：上传过的应用仍留在本机，正式版那边的不变；主屏布局始终是插件自己的。
+          断开后切回本机模式：上传过的应用仍留在本机，正式版那边的不变；主屏布局、主题与设置回到连接前插件自己的那一份。
         </Footnote>
       </section>
     </div>
