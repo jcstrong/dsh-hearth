@@ -15,6 +15,13 @@ All notable changes to this project are documented here. The format follows [Kee
 - A second block of an app is keyed `app:<id>#<8 of a-z0-9>`, the key a formal Hearth accepts, so a board is written back as it is.
 - `test/sync-mode.test.js` and `test/sync-routes.test.js` are rewritten for the above around the new `test/_formal.js`.
 
+### Fixed
+
+- **The board loads from every address DSH is opened at.** Widget frames, app icons and preview pages were addressed at the loopback server's own `http://127.0.0.1:<port>` (or the formal Hearth's LAN address for icons), so a page opened at another address of this DSH — a tailnet name, a LAN name, from another device — pointed them at the browser's own loopback, where nothing listens, and an `https://` page refused the `http://` icons as mixed content. Everything the board loads now goes through `/_hearth/r/<loopback path>`: a named route on DSH's own webServer (`auth: 'required'`, admitted by DSH's source and credential policy like every authenticated route) that forwards to the loopback server. The client addresses it root-relative (`api.ts` `RUNTIME_BASE`, `toRuntimeUrl`); `local_base_url` stays the loopback's address, for a shell.
+- **A widget page served same-origin is made self-contained.** A sandboxed frame's every request — stylesheet, script, image, `fetch` — is cross-site and cookie-less, which DSH's source policy refuses; so the runtime route inlines the kit stylesheet and script (and any stylesheet, script or style picture of the page's own) before handing the page over, keeps the page's root-relative addresses under the runtime prefix, and places a small script first that carries the page's reads of the runtime surface to the signed-in DSH page: the page performs them through the new `GET /_hearth/api/runtime?p=` route (the same read-only paths, GET/HEAD only, the path validated again on the Host) and posts the answer back. Only a frame of the panel whose page is served under the runtime prefix is answered, and only for its own app's paths. `HTMLImageElement.src` is routed the same way, so a proxied thumbnail still shows.
+- `hearth_task_open`'s `proxy_prefix` and `hearth_integration_set`'s `proxy_base` are root-relative (`/api/apps/<id>/integrations/<name>/proxy/<path>`), the form a widget must write: the skill and the tool rules say so, and `local_base_url` is returned alongside for a shell on this machine.
+- Added `test/runtime-route.test.js` (5 cases): the path rules, the route's shape and read-only refusal, a page made self-contained, the relay with the secret injected and nothing else readable, pass-through of hosted pages, the kit and HEAD.
+
 ## [0.1.1] - 2026-12-17
 
 ### Security

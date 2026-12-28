@@ -14,6 +14,8 @@ import { useVisible } from '../../../../hearth/web/src/widget/useVisible';
 import { EmbedNotice, NoticeButtons, type NoticeKind } from './EmbedNotice';
 import { forgetEmbedVerdict, useEmbedVerdict } from './embedCheck';
 import { formalApp, useFormalPage } from './host';
+import { toRuntimeUrl } from '../api';
+import { useHearthStore } from '../store';
 import type { HearthApp, HearthWidget, WidgetSize } from '../types';
 
 /** How long a page is given to arrive; one that has not by then is taken for down. */
@@ -34,6 +36,7 @@ export function EmbedCard({ app, decl, size, crop, editing }: EmbedCardProps) {
   const box = useRef<HTMLDivElement>(null);
   const { active } = useVisible(box);
   const page = useFormalPage();
+  const localBaseUrl = useHearthStore((s) => s.localBaseUrl);
   const fa = formalApp(app);
   const [attempt, setAttempt] = useState(0);
   const url = decl.embed?.url ?? '';
@@ -56,7 +59,9 @@ export function EmbedCard({ app, decl, size, crop, editing }: EmbedCardProps) {
   const refusal: NoticeKind | null =
     target.kind === 'mixed' ? 'mixed' : target.kind === 'invalid' ? 'invalid' : verdict === 'blocked' ? 'blocked' : null;
   // Set while the page is to be shown; `refusal` leaves only one kind of target then.
-  const pageUrl = refusal === null && target.kind === 'url' ? target.url : '';
+  // A page the formal Hearth hosts is loaded same-origin under the runtime prefix; any other
+  // address, the one the rules resolved.
+  const pageUrl = refusal === null && target.kind === 'url' ? (toRuntimeUrl(target.url, localBaseUrl) ?? target.url) : '';
 
   return (
     <div className="ec" ref={box} data-embed={refusal ?? 'page'}>

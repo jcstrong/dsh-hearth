@@ -3,8 +3,9 @@
 // Everything here is imported straight from the formal front end's source (read-only) so a card
 // or a preview is decided exactly as it is there. Only the "page" the rules run against differs:
 // the formal Hearth resolves addresses relative to the page its board is opened on, and here that
-// is the formal Hearth's own host, while pages it hosts are reached through this plugin's
-// loopback proxy.
+// is DSH's own page — its host decides the LAN and tailnet rewrites — while a page the formal
+// Hearth hosts, resolved on that page's origin, is then taken under this plugin's runtime prefix
+// (same-origin, see api.ts toRuntimeUrl), which is where the board can load it from.
 
 import type { HomeApp, WidgetDecl } from '../../../../hearth/web/src/lib/types';
 import { useHearthStore } from '../store';
@@ -15,14 +16,14 @@ export type { HomeApp, WidgetDecl };
 /** The host the formal Hearth's address rules take as "this page", and where its /w/ pages load from. */
 export function useFormalPage() {
   const remote = useHearthStore((s) => s.remote);
-  const localBaseUrl = useHearthStore((s) => s.localBaseUrl);
   let hostname = typeof window !== 'undefined' ? window.location.hostname : '127.0.0.1';
   if (remote.mode === 'remote' && remote.url) {
     try {
       hostname = new URL(remote.url).hostname;
     } catch {}
   }
-  return { hostname, origin: localBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '') };
+  const pageOrigin = typeof window !== 'undefined' ? window.location.origin : '';
+  return { hostname, origin: pageOrigin, pageOrigin };
 }
 
 /** An app of this plugin in the formal Hearth's shape, with the formal addresses it keeps for it. */

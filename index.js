@@ -13,6 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installBuiltinWatchApp } from './lib/builtin-watch-app.js';
 import { createHostingServer } from './lib/hosting.js';
+import { createRuntimeProxy, relayWidgetRead, RUNTIME_PREFIX } from './lib/runtime.js';
 import { RemoteHearthAdapter } from './lib/remote.js';
 import { HearthStore } from './lib/store.js';
 import { buildTools } from './lib/tools.js';
@@ -97,6 +98,18 @@ export function apply(ctx, config = {}) {
   }
 
   hosting = createHostingServer(store, remote, watch);
+
+  // The board's pages, assets and icons, same-origin with DSH's page: a named route on DSH's own
+  // webServer, admitted by DSH's source and credential policy like every authenticated route, that
+  // forwards to the loopback server. The loopback alone is 127.0.0.1: a page opened at another
+  // address of this DSH (a tailnet name, a LAN name) could not point a frame at it from another
+  // device, nor load an http:// icon on an https:// page.
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'prefix',
+    path: RUNTIME_PREFIX,
+    auth: 'required',
+    handler: createRuntimeProxy(() => hosting.getBaseUrl()),
+  }), 'dsh-hearth: webServer runtime route');
 
   // Admit requests to the loopback Agent Watch endpoints with DSH's own source and credential policy.
   // `connection.admit` applies the Host/Origin checks and verifies the DSH session cookie; a request it
@@ -259,7 +272,11 @@ export function apply(ctx, config = {}) {
 
         // Boot snapshot
         if (req.method === 'GET' && sub === '/api/boot') {
-          sendJson(res, 200, useRemote ? await remote.buildBootPayload() : { ...store.buildBootPayload(), remote: remote.getConnection() });
+          sendJson(res, 200, {
+            ...(useRemote ? await remote.buildBootPayload() : { ...store.buildBootPayload(), remote: remote.getConnection() }),
+            // Where the board loads its pages, icons and data from: under DSH's own origin.
+            runtime_base: RUNTIME_PREFIX,
+          });
           return;
         }
 
@@ -472,6 +489,21 @@ export function apply(ctx, config = {}) {
         if (req.method === 'POST' && sub === '/api/notifications/seen') {
           const body = await json();
           sendJson(res, 200, useRemote ? await remote.markNotificationsSeen(body.up_to_id) : store.markNotificationsSeen(body.up_to_id));
+          return;
+        }
+
+        // A read the signed-in page makes for a sandboxed widget frame: the frame's own request
+        // would be cross-site and cookie-less, which the Host's source policy refuses, so the page
+        // asks here with its credentials. The same read-only runtime paths the frame could have
+        // named, GET and HEAD only; the path is validated again before anything is read.
+        if ((req.method === 'GET' || req.method === 'HEAD') && sub === '/api/runtime') {
+          const method = req.method === 'HEAD' || url.searchParams.get('m') === 'HEAD' ? 'HEAD' : 'GET';
+          const out = await relayWidgetRead(hosting.getBaseUrl(), url.searchParams.get('p') || '', {
+            method,
+            headers: { accept: req.headers.accept, range: req.headers.range },
+          });
+          res.writeHead(out.status, { ...out.headers, 'Cache-Control': 'no-store' });
+          res.end(out.body === null ? undefined : out.body);
           return;
         }
 

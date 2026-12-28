@@ -6,6 +6,7 @@
 import { previewSandbox } from '../../../../hearth/web/src/lib/embed';
 import { previewOf, previewTarget, pageSecure } from '../../../../hearth/web/src/lib/widget';
 import { WidgetFrame, previewWidgetFor } from '../BoardView';
+import { toRuntimeUrl } from '../api';
 import { EmbedNotice, type NoticeKind } from './EmbedNotice';
 import { formalApp } from './host';
 import type { HearthApp, HearthWidget, ThemeMode, WidgetSize } from '../types';
@@ -37,7 +38,7 @@ export function planPreview(app: HearthApp, page: { hostname: string; origin: st
   // A page the formal Hearth hosts is reached through this plugin's loopback, like on a card.
   let url = target.url;
   if (url.startsWith(`${page.origin}/w/`)) url += `${url.includes('?') ? '&' : '?'}device=desktop&ctx=preview`;
-  return { kind: 'page', url, portrait: app.preview_orientation === 'portrait', label: '网页' };
+  return { kind: 'page', url: toRuntimeUrl(url, '') ?? url, portrait: app.preview_orientation === 'portrait', label: '网页' };
 }
 
 export function PreviewBody({
@@ -45,14 +46,13 @@ export function PreviewBody({
   app,
   mode,
   themeVersion,
-  localBaseUrl,
   pageOrigin,
 }: {
   plan: PreviewPlan;
   app: HearthApp;
   mode: ThemeMode;
   themeVersion: number;
-  localBaseUrl: string;
+  /** The origin of DSH's own page, for the sandbox rule: a page of this origin loses it. */
   pageOrigin: string;
 }) {
   if (plan.kind === 'page') {
@@ -79,7 +79,7 @@ export function PreviewBody({
   }
   if (plan.kind === 'widget') {
     return (
-      <WidgetFrame app={app} decl={plan.decl} size={plan.size} mode={mode} themeVersion={themeVersion} localBaseUrl={localBaseUrl} interactive />
+      <WidgetFrame app={app} decl={plan.decl} size={plan.size} mode={mode} themeVersion={themeVersion} interactive />
     );
   }
   return null;

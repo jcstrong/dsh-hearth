@@ -25,6 +25,7 @@ import { blockContent } from '../../../hearth/web/src/lib/widget';
 import type { Grid } from '../../../hearth/web/src/lib/types';
 import { EmbedCard } from './embed/EmbedCard';
 import { formalApp } from './embed/host';
+import { RUNTIME_BASE, toRuntimeUrl } from './api';
 import {
   cancelEditMode,
   cloneItems,
@@ -177,7 +178,6 @@ export function WidgetFrame({
   size,
   mode,
   themeVersion,
-  localBaseUrl,
   interactive = false,
 }: {
   app: HearthApp;
@@ -185,7 +185,6 @@ export function WidgetFrame({
   size: WidgetSize;
   mode: ThemeMode;
   themeVersion: number;
-  localBaseUrl: string;
   interactive?: boolean;
 }) {
   const boxRef = useRef<HTMLDivElement>(null);
@@ -214,9 +213,9 @@ export function WidgetFrame({
     return () => window.clearInterval(timer);
   }, [decl.refresh]);
 
-  const src = localBaseUrl
-    ? `${localBaseUrl}/w/${encodeURIComponent(app.id)}/${encodeURIComponent(decl.name)}?size=${size}&device=desktop&mode=${mode}&v=${themeVersion}${tick > 0 ? `&r=${tick}` : ''}${interactive ? '&ctx=preview' : ''}`
-    : '';
+  // Same-origin under the runtime prefix, never the loopback's own address: the page may be
+  // opened at any address of this DSH, and the browser that opened it may be another device.
+  const src = `${RUNTIME_BASE}/w/${encodeURIComponent(app.id)}/${encodeURIComponent(decl.name)}?size=${size}&device=desktop&mode=${mode}&v=${themeVersion}${tick > 0 ? `&r=${tick}` : ''}${interactive ? '&ctx=preview' : ''}`;
   const canvasStyle = scaled ? canvasFrameStyle(size, boxSize) : null;
 
   useEffect(() => {
@@ -250,6 +249,7 @@ export function WidgetFrame({
 
 function Monogram({ app }: { app: HearthApp }) {
   const [imgFailed, setImgFailed] = useState(false);
+  const localBaseUrl = useHearthStore((s) => s.localBaseUrl);
   useEffect(() => setImgFailed(false), [app.icon_url]);
   const icon = app.icon;
   // The formal Hearth's icon kinds, drawn as its AppIcon draws them (a measured, plated or mono
@@ -264,10 +264,13 @@ function Monogram({ app }: { app: HearthApp }) {
   if (icon?.emoji && (icon.type === 'emoji' || imgFailed)) {
     return <span className="emoji" aria-hidden="true">{icon.emoji}</span>;
   }
-  if (app.icon_url && !imgFailed) {
+  // An icon the plugin serves (a formal Hearth's `/api/apps/<id>/icon`, a hosted file) is loaded
+  // same-origin too, so it is neither the loopback's address nor mixed content on an https page.
+  const iconSrc = toRuntimeUrl(app.icon_url, localBaseUrl) ?? app.icon_url;
+  if (iconSrc && !imgFailed) {
     return (
       <img
-        src={app.icon_url}
+        src={iconSrc}
         alt=""
         loading="lazy"
         onError={() => setImgFailed(true)}
@@ -339,7 +342,6 @@ export function BoardView({
   const theme = useHearthStore((s) => s.theme);
   const unread = useHearthStore((s) => s.unread);
   const bellOpen = useHearthStore((s) => s.bellOpen);
-  const localBaseUrl = useHearthStore((s) => s.localBaseUrl);
   const remote = useHearthStore((s) => s.remote);
   const selectedKey = useHearthStore((s) => s.selectedKey);
   const scrollLeftSaved = useHearthStore((s) => s.scrollLeft);
@@ -1037,7 +1039,6 @@ export function BoardView({
                                   size={block.size}
                                   mode={mode}
                                   themeVersion={themeVersion}
-                                  localBaseUrl={localBaseUrl}
                                 />
                               </div>
                             ) : item.size === 'icon' ? (

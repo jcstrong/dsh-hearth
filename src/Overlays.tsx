@@ -45,7 +45,6 @@ export function Overlays({
 }) {
   const apps = useHearthStore((s) => s.apps);
   const theme = useHearthStore((s) => s.theme);
-  const localBaseUrl = useHearthStore((s) => s.localBaseUrl);
   const contextMenu = useHearthStore((s) => s.contextMenu);
   const editing = useHearthStore((s) => s.editing);
   const editDraft = useHearthStore((s) => s.editDraft);
@@ -395,8 +394,7 @@ export function Overlays({
                   app={previewApp}
                   mode={mode}
                   themeVersion={theme?.version ?? 1}
-                  localBaseUrl={localBaseUrl}
-                  pageOrigin={page.origin}
+                  pageOrigin={page.pageOrigin}
                 />
               ) : (
                 <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 10 }}>

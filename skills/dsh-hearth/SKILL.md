@@ -45,7 +45,7 @@ Hearth 只做安全检查与平台规范（沙箱与只读代理、密钥只写�
 ## 组件与安全红线
 
 1. **严格引用语义令牌**：`source="page"` 组件页会自动注入 `/w/_kit/kit.css`，请使用 `--t1`、`--t2`、`--t3`、`--card`、`--card-2`、`--line`、`--accent`、`--ok`、`--warn`、`--bad`、`--pad`，禁止硬编码亮暗主题色值，不要做毛玻璃或无限循环装饰动画。
-2. **密钥只写不读**：绝不将 API 密钥写入 HTML、前端 JS 或对话回复；通过 `hearth_integration_set` 写入，组件通过只读代理 `GET {local_base_url}/api/apps/{id}/integrations/{name}/proxy/{path}` 读取数据（代理仅放行 `GET`/`HEAD`）。
+2. **密钥只写不读**：绝不将 API 密钥写入 HTML、前端 JS 或对话回复；通过 `hearth_integration_set` 写入，组件通过只读代理 `GET /api/apps/{id}/integrations/{name}/proxy/{path}` 读取数据（代理仅放行 `GET`/`HEAD`）。代理地址必须写成**根相对路径**（以 `/` 开头，不带主机和端口，不要写 `http://127.0.0.1:...`）：主屏可能从任意地址（127.0.0.1、Tailscale 域名、局域网名）打开，沙箱组件没有源、也带不上 DSH 的登录凭据，`fetch` 与 `<img>` 指向这类根相对路径时会由已登录的 DSH 页面代为读取。`local_base_url`（回环地址）只用于在本机 shell 里 `curl`。
 3. **沙箱约束**：组件页运行在 `<iframe sandbox="allow-scripts">` 中（`Origin: null`），主屏点击整卡会在系统浏览器打开对应网页；交互筛选、列表滚动请放在 `as_preview=true` 的空格快览页中。
 4. **不要重复建应用**：给已有网页加组件时，直接对原 `app_id` 调用 `hearth_widget_set`。
 5. **兜底态与只读**：加载中、空数据、401 待填密钥与取数失败都要有简洁占位态，不报错、不重试风暴；主屏卡片里不要放 `<button>` / `<input>` / `<form>`，也不要出现滚动条。

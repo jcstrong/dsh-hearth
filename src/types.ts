@@ -222,7 +222,10 @@ export interface BootPayload {
   unread: number;
   dnd: DndState;
   bark_devices: BarkDevice[];
+  /** The loopback server's address: for a shell on this machine, never for the page (see RUNTIME_BASE). */
   local_base_url: string;
+  /** Where the board loads its pages and data from, same-origin with the page (api.ts RUNTIME_BASE). */
+  runtime_base?: string;
   remote?: RemoteConnectionInfo;
   /** Set once after the upgrade that moved the default row count from a fixed 4 to Hearth's adaptive. */
   theme_notice?: 'band_rows';

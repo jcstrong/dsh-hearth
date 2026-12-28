@@ -17,7 +17,69 @@ import type {
 import type { EmbedCheck } from '../../../hearth/web/src/lib/types';
 
 export const API_PREFIX = '/_hearth';
+/**
+ * Where the board loads its widget pages, icons and data from: a prefix on DSH's own origin, served
+ * by the Host's runtime route from the loopback server. A root-relative address loads from every
+ * address the page is opened at — 127.0.0.1, a tailnet name, a LAN name — and an https:// page
+ * never sees it as mixed content, which the loopback's own http:// address would be.
+ */
+export const RUNTIME_BASE = '/_hearth/r';
 const enc = encodeURIComponent;
+
+// Mirrors lib/runtime-page.js: the loopback paths the board may load through the runtime route.
+const RUNTIME_PATH_RE = /^\/(?:w\/.*|apps\/.*|api\/apps\/[^/]+\/icon|api\/apps\/[^/]+\/integrations\/[^/]+\/proxy(?:\/.*)?)$/;
+const UNSAFE_SEGMENT_RE = /\/\.{1,2}(?:\/|$)|\/\/|\\/;
+
+/** Whether `pathname` (no query) is on the runtime surface the Host serves. */
+export function isRuntimePath(pathname: string): boolean {
+  return typeof pathname === 'string' && RUNTIME_PATH_RE.test(pathname) && !UNSAFE_SEGMENT_RE.test(pathname);
+}
+
+/** The app a runtime page belongs to (`/…/w/<app>/<widget>`, `/…/apps/<app>/…`), for what its frame may read. */
+export function runtimePageApp(pathname: string): string | null {
+  const m = new RegExp(`^${RUNTIME_BASE}/(?:w|apps)/([^/]+)/`).exec(pathname);
+  if (!m) return null;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The address the board loads `url` from, when it is the plugin's own to serve: a root-relative
+ * path of the loopback surface (`/w/...`, `/api/apps/<id>/icon`), the page's own origin with one,
+ * or the loopback's address as an agent may have written it outright. Null for anything else,
+ * which the page loads as it is.
+ */
+export function toRuntimeUrl(url: string | null | undefined, loopbackBase: string): string | null {
+  if (!url) return null;
+  let s = url.trim();
+  if (!s.startsWith('/')) {
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    if (loopbackBase && s.startsWith(`${loopbackBase}/`)) s = s.slice(loopbackBase.length);
+    else if (origin && s.startsWith(`${origin}/`)) s = s.slice(origin.length);
+    else return null;
+  }
+  if (s.startsWith('//')) return null;
+  let u: URL;
+  try {
+    u = new URL(s, 'http://hearth.runtime');
+  } catch {
+    return null;
+  }
+  const pathname = u.pathname.startsWith(`${RUNTIME_BASE}/`) ? u.pathname.slice(RUNTIME_BASE.length) : u.pathname;
+  return isRuntimePath(pathname) ? `${RUNTIME_BASE}${pathname}${u.search}${u.hash}` : null;
+}
+
+/** One read of the runtime surface, as the Host relayed it. */
+export interface RuntimeReadResult {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  headers: Record<string, string>;
+  body: ArrayBuffer | null;
+}
 
 /** A refused request: the server's message, with its code and status for the cases the board handles itself. */
 export class HearthApiError extends Error {
@@ -113,4 +175,20 @@ export const hearthApi = {
   updateWatchRules: (patch: Record<string, unknown>) => req<Record<string, unknown>>('PUT', '/api/watch/rules', patch),
   testWatchNotify: () => req<Record<string, unknown>>('POST', '/api/watch/test'),
   restoreBuiltinWatch: () => req<{ restored: boolean; app: HearthApp }>('POST', '/api/builtin/dsh-watch/restore'),
+
+  /**
+   * A read the page makes for a sandboxed widget frame: GET or HEAD of a runtime path, with the
+   * page's credentials, answered with its status, headers and bytes.
+   */
+  runtimeRead: async (pathAndSearch: string, { method = 'GET', accept }: { method?: 'GET' | 'HEAD'; accept?: string } = {}): Promise<RuntimeReadResult> => {
+    const res = await fetch(`${API_PREFIX}/api/runtime?p=${enc(pathAndSearch)}${method === 'HEAD' ? '&m=HEAD' : ''}`, {
+      method,
+      cache: 'no-store',
+      headers: accept ? { accept } : undefined,
+      signal: AbortSignal.timeout(25_000),
+    });
+    const headers: Record<string, string> = {};
+    res.headers.forEach((value, name) => { headers[name] = value; });
+    return { ok: res.ok, status: res.status, statusText: res.statusText, headers, body: method === 'HEAD' ? null : await res.arrayBuffer() };
+  },
 };

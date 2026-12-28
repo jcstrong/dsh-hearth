@@ -985,16 +985,18 @@ function AppSettingsSection({
             desc="密钥写入后任何接口和 Agent 工具都无法读回明文；代理仅放行 GET / HEAD"
           />
           {app.integrations.map((it) => {
-            const proxyUrl = `${localBaseUrl}/api/apps/${encodeURIComponent(app.id)}/integrations/${encodeURIComponent(it.name)}/proxy/`;
+            // What a widget writes: a root-relative path of its own page, read through the DSH page
+            // wherever the board is opened from. The loopback's address serves the shell alone.
+            const proxyUrl = `/api/apps/${encodeURIComponent(app.id)}/integrations/${encodeURIComponent(it.name)}/proxy/`;
             return (
               <SubRow
                 key={it.name}
                 title={it.name}
                 pill={it.key_set ? <span className="st-pill ok">密钥 {it.key_hint}</span> : <span className="st-pill">无密钥</span>}
-                desc={`${it.base_url || '未填上游地址'} · Header ${it.auth_header} · 代理 ${proxyUrl}`}
+                desc={`${it.base_url || '未填上游地址'} · Header ${it.auth_header} · 组件内代理前缀 ${proxyUrl}`}
                 right={
                   <div className="st-row">
-                    <button type="button" className="btn sm" onClick={() => void copyText(proxyUrl, '已复制只读代理前缀')}>
+                    <button type="button" className="btn sm" onClick={() => void copyText(proxyUrl, '已复制组件内只读代理前缀')}>
                       <CopyIcon />
                       复制代理
                     </button>

@@ -1,6 +1,6 @@
 import React, { Component, useEffect, useLayoutEffect, useRef } from 'react';
 import { applyTheme, resolveMode } from '../../../hearth/web/src/design/theme';
-import { hearthApi } from './api';
+import { hearthApi, isRuntimePath, RUNTIME_BASE, runtimePageApp, type RuntimeReadResult } from './api';
 import { BoardView } from './BoardView';
 import { EditDrawers } from './EditDrawers';
 import { Overlays } from './Overlays';
@@ -145,22 +145,75 @@ function HearthMainPanel({ onStartAgentSession, onOpenSession, useTheme }: MainP
     el.dataset.device = 'desktop';
   }, [theme, dshPrefersDark]);
 
-  // Authenticated bridge for the built-in "Agent 值守" (dsh-watch) Quick Look preview
+  // Bridge between the panel's sandboxed widget frames and the signed-in DSH page. A frame runs
+  // without an origin, so every request it makes is cross-site and carries no cookie — which the
+  // Host's source policy refuses. The frame asks, and the page, which holds the credentials, calls
+  // the Host for it: the built-in "Agent 值守" (dsh-watch) with its own actions, every widget page
+  // served under the runtime prefix with its reads of the runtime surface (lib/runtime-page.js).
   useEffect(() => {
     const onMessage = async (e: MessageEvent) => {
       const data = e.data;
-      if (!data || typeof data !== 'object' || data.type !== 'hearth-watch:action') return;
+      if (!data || typeof data !== 'object') return;
       const s = getHearthState();
-      const action = String(data.action || '');
-      const payload = (data.payload && typeof data.payload === 'object') ? (data.payload as Record<string, unknown>) : {};
-      // Only the dsh-watch frames may drive the Host, and the source decides what they may ask for:
+      // A frame is matched by its window, never by what the message says about itself.
       //   - the board's resident widget card (always mounted) may only read the snapshot;
       //   - the Space Quick Look preview may also change rules, send a test, and open sessions.
-      // Any other iframe — another app's widget, a page outside the panel — is ignored entirely.
       const frameOf = (selector: string): HTMLIFrameElement | null => {
         const frame = rootRef.current?.querySelector<HTMLIFrameElement>(selector);
         return frame && e.source === frame.contentWindow ? frame : null;
       };
+      const framePath = (frame: HTMLIFrameElement): string => {
+        try {
+          return new URL(frame.src, window.location.href).pathname;
+        } catch {
+          return '';
+        }
+      };
+      /** A widget frame of the panel whose page is served under the runtime prefix: the frames the relay answers. */
+      const runtimeFrameOf = (): HTMLIFrameElement | null => {
+        const frames = rootRef.current?.querySelectorAll<HTMLIFrameElement>('iframe');
+        if (!frames) return null;
+        for (const frame of frames) {
+          if (e.source !== frame.contentWindow) continue;
+          return framePath(frame).startsWith(`${RUNTIME_BASE}/`) ? frame : null;
+        }
+        return null;
+      };
+
+      if (data.type === 'hearth-runtime:fetch') {
+        // A widget page's read of the runtime surface. Its own app's paths only — another app's
+        // proxy is not its business — GET and HEAD only; the Host validates the path again.
+        const id = typeof data.id === 'string' ? data.id : '';
+        const pathAndSearch = typeof data.path === 'string' ? data.path : '';
+        const method = data.method === 'HEAD' ? 'HEAD' : 'GET';
+        const shown = runtimeFrameOf();
+        const appId = shown ? runtimePageApp(framePath(shown)) : null;
+        const appPrefix = appId ? encodeURIComponent(appId) : null;
+        const own = appPrefix !== null && (
+          pathAndSearch.startsWith(`/api/apps/${appPrefix}/`) || pathAndSearch.startsWith(`/apps/${appPrefix}/`) || pathAndSearch.startsWith(`/w/${appPrefix}/`)
+        );
+        if (!id || !own || !isRuntimePath(pathAndSearch.split('?')[0])) return;
+        const raw = (data.headers && typeof data.headers === 'object' ? data.headers : {}) as Record<string, unknown>;
+        const accept = typeof raw.accept === 'string' ? raw.accept.slice(0, 300) : undefined;
+        let result: RuntimeReadResult;
+        try {
+          result = await hearthApi.runtimeRead(pathAndSearch, { method, accept });
+        } catch {
+          result = { ok: false, status: 0, statusText: '', headers: {}, body: null };
+        }
+        try {
+          (e.source as Window).postMessage({ type: 'hearth-runtime:result', id, ...result }, '*');
+        } catch {}
+        return;
+      }
+
+      if (data.type !== 'hearth-watch:action') return;
+      // Only the dsh-watch frames may drive the Host, and the source decides what they may ask for:
+      //   - the board's resident widget card (always mounted) may only read the snapshot;
+      //   - the Space Quick Look preview may also change rules, send a test, and open sessions.
+      // Any other iframe — another app's widget, a page outside the panel — is ignored entirely.
+      const action = String(data.action || '');
+      const payload = (data.payload && typeof data.payload === 'object') ? (data.payload as Record<string, unknown>) : {};
       const previewFrame = s.previewAppId === 'dsh-watch'
         ? frameOf('[data-hearth-preview-modal] iframe')
         : null;
@@ -179,14 +232,7 @@ function HearthMainPanel({ onStartAgentSession, onOpenSession, useTheme }: MainP
       };
 
       // And the frame must really be a dsh-watch page, not some other app's widget placed in that slot.
-      const frameSrc = (() => {
-        try {
-          return new URL(frame.src, window.location.href).pathname;
-        } catch {
-          return '';
-        }
-      })();
-      if (!/^\/w\/dsh-watch\/(preview|main)$/.test(frameSrc)) return;
+      if (!new RegExp(`^${RUNTIME_BASE}/w/dsh-watch/(preview|main)$`).test(framePath(frame))) return;
       if (action === 'snapshot') {
         try {
           reply(true, await hearthApi.watchSnapshot());
