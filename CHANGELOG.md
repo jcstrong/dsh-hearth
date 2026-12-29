@@ -2,10 +2,11 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.2] - 2026-12-29
 
 ### Changed
 
+- **Requires DSH `^0.4.0-rc.1`.** 0.1.1 declared `^0.3.0-rc.1`, which DSH 0.4.0-rc.1 refuses to load (`incompatible-version`). Every surface the plugin uses was checked against the 0.4.0-rc.1 sources (the `agent/status`, `agent/error`, `api-session/status`, `approval/request`, `user-questions/request`, `goal/changed` and `schedule/changed` events; `webServer`, `tools`, `skills`, `connection`; the `sidebar.panellist`, `sidebar.panellist.trailing` and `main` slots; `uiWorkspace.startSession`/`openSession`) and is unchanged, so only the requirement moved. The Agent Watch admission now injects `connection:authentication` — the Cordis associated-service key spelling DSH 0.4.0 uses — instead of the legacy `connection.authentication`, which the runtime still normalises but will stop accepting in a later breaking release.
 - **Widget layout is the agent's.** The skill's per-size "适用场景" column and the tool descriptions no longer prescribe a layout: `hearth_task_open` now returns Hearth's hard constraints (safety, theme tokens, canvas, data channel, fallbacks) plus an explicit delegation of layout to the agent, and the kit classes are listed as an optional menu rather than a skeleton. The `xl` grid span is corrected from 8×4 to 6×4 in the tool description, skill and README.
 - **`hearth_widget_set` gained `dry_run`.** Connected to a formal Hearth, a dry run lints and temporarily installs the page without writing; the reply now carries `status`, `change_id`, `preview_url` and the server's lint `warnings` (previously dropped), so agents can clear lint before the real write. `RemoteHearthAdapter.writeWidget` is the new entry; `upsertWidget` keeps returning the app alone.
 - Added `test/widget-dry-run.test.js` covering the dry run (lint warning surfaced, nothing written) and the real write against a formal Hearth binary.

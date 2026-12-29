@@ -79,7 +79,7 @@ In DeepSeek Harness, open **Plugins** → **Add plugin** and select the cloned `
 
 ## Requirements & Boundaries
 
-- DeepSeek Harness `^0.3.0-rc.1`
+- DeepSeek Harness `^0.4.0-rc.1`
 - Node.js runtime with built-in `node:sqlite` (bundled with DSH)
 - Local hosting listens on `127.0.0.1` only (default port `17720`, configurable via `port` or `DSH_HEARTH_PORT`) while DSH is running. Disabling the plugin stops the local server while preserving data in `$DSH_HOME/hearth`.
 

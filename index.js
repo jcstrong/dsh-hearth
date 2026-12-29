@@ -118,7 +118,10 @@ export function apply(ctx, config = {}) {
   // state or change the reminder rules without the Host vouching for it.
   // `connection.admit` verifies credentials through the nested `connection.authentication` service, so
   // both names must be declared: Cordis only exposes exactly the services a scope injected.
-  ctx.inject(['connection', 'connection.authentication'], (cctx) => {
+  // The service key is `connection:authentication` (Cordis associated keys use `:` since DSH
+  // 0.4.0-alpha.1; the old `.` spelling is normalised silently but will be removed in a later
+  // breaking release). Property access stays dotted: `cctx.connection.authentication`.
+  ctx.inject(['connection', 'connection:authentication'], (cctx) => {
     hosting.setWatchAdmit((request) => cctx.connection.admit(request));
     cctx.effect(() => () => hosting.setWatchAdmit(null), 'dsh-hearth: watch endpoint admission');
   });
